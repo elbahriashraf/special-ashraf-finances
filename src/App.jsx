@@ -804,9 +804,25 @@ export default function App() {
   const [tradingHours, setTradingHours] = useState(() => {
     try { const r = localStorage.getItem(TRADING_HOURS_KEY); return r ? JSON.parse(r) : null; } catch { return null; }
   });
-  const pullTradingHours = () => cloudLoad(TRADING_HOURS_KEY).then((remote) => {
-    if (remote) { setTradingHours(remote); try { localStorage.setItem(TRADING_HOURS_KEY, JSON.stringify(remote)); } catch { } }
+  // Money Score — Overall + Discipline Rate (published by the main app's dashboard) + trading hours.
+  const MONEY_INPUTS_KEY = "sa_money_score_inputs", MONEY_COEFFS_KEY = "sa_money_score_coeffs";
+  const [moneyInputs, setMoneyInputs] = useState(() => {
+    try { const r = localStorage.getItem(MONEY_INPUTS_KEY); return r ? JSON.parse(r) : null; } catch { return null; }
   });
+  const [moneyCoeffs, setMoneyCoeffs] = useState(() => {
+    try { const r = localStorage.getItem(MONEY_COEFFS_KEY); return r ? JSON.parse(r) : { hours: 2, overall: 1, discipline: 1 }; } catch { return { hours: 2, overall: 1, discipline: 1 }; }
+  });
+  const [editingCoeffs, setEditingCoeffs] = useState(false);
+  const saveMoneyCoeffs = (next) => { setMoneyCoeffs(next); try { localStorage.setItem(MONEY_COEFFS_KEY, JSON.stringify(next)); } catch { } cloudSave(MONEY_COEFFS_KEY, next); };
+  useEffect(() => { cloudLoad(MONEY_COEFFS_KEY).then((r) => { if (r && typeof r === "object") { setMoneyCoeffs(r); try { localStorage.setItem(MONEY_COEFFS_KEY, JSON.stringify(r)); } catch { } } }); }, []);
+  const pullTradingHours = () => Promise.all([
+    cloudLoad(TRADING_HOURS_KEY).then((remote) => {
+      if (remote) { setTradingHours(remote); try { localStorage.setItem(TRADING_HOURS_KEY, JSON.stringify(remote)); } catch { } }
+    }),
+    cloudLoad(MONEY_INPUTS_KEY).then((remote) => {
+      if (remote) { setMoneyInputs(remote); try { localStorage.setItem(MONEY_INPUTS_KEY, JSON.stringify(remote)); } catch { } }
+    }),
+  ]);
   useEffect(() => {
     const id = setInterval(pullTradingHours, 60000);
     const onVis = () => { if (document.visibilityState === "visible") pullTradingHours(); };
@@ -1035,6 +1051,19 @@ export default function App() {
       total, avg, since: first,
     };
   })();
+  // Money Score: each part in %, weighted by its coefficient. Trading hours = your average
+  // hours per day ÷ 5 h (capped at 100%).
+  const moneyScore = (() => {
+    const parts = [
+      { key: "hours", label: "Trading hours", pct: hoursData && hoursData.avg != null ? Math.min(100, Math.round((hoursData.avg / 5) * 100)) : null, sub: hoursData && hoursData.avg != null ? `${(Math.round(hoursData.avg * 10) / 10)} h / 5 h a day` : "" },
+      { key: "overall", label: "Overall", pct: moneyInputs && moneyInputs.overall != null ? Math.round(moneyInputs.overall) : null, sub: "continuous goals · this season" },
+      { key: "discipline", label: "Discipline Rate", pct: moneyInputs && moneyInputs.discipline != null ? Math.round(moneyInputs.discipline) : null, sub: "this season" },
+    ];
+    let w = 0, sum = 0;
+    parts.forEach((p) => { const c = Number(moneyCoeffs[p.key]) || 0; if (p.pct != null && c > 0) { w += c; sum += p.pct * c; } });
+    return { parts, pct: w > 0 ? Math.round(sum / w) : null };
+  })();
+  const scoreColor = (v) => (v == null ? "rgba(201,168,76,0.5)" : v >= 80 ? "#3CB371" : v >= 60 ? "#C9A84C" : "#C0392B");
   const fmtH = (v) => { const r = Math.round((Number(v) || 0) * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 
   /* ─── Tracking form state ─── */
@@ -1451,6 +1480,37 @@ export default function App() {
                 })}
               </div>
             </section>
+
+            {/* Money Score — am I doing well with money? */}
+            {moneyScore.pct != null && (
+              <section className="sa-balance-section" style={{
+                textAlign: "center", padding: "26px 20px", marginBottom: "22px",
+                border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
+                background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)", boxSizing: "border-box",
+              }}>
+                <div onClick={() => setEditingCoeffs((v) => !v)} style={{ cursor: "pointer", fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "10px" }} title="Tap to set the coefficients">
+                  Money Score
+                </div>
+                <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "40px", fontWeight: 700, color: scoreColor(moneyScore.pct), lineHeight: 1.1 }}>{moneyScore.pct}%</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "18px", marginTop: "18px" }}>
+                  {moneyScore.parts.map((p) => (
+                    <div key={p.key} style={{ textAlign: "center" }}>
+                      <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11px", color: "rgba(201,168,76,0.55)", marginBottom: "6px", lineHeight: 1.3 }}>
+                        {p.label}
+                        <span style={{ display: "block", fontSize: "9px", color: "rgba(201,168,76,0.4)" }}>{p.sub}</span>
+                      </div>
+                      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "16px", fontWeight: 600, color: scoreColor(p.pct) }}>{p.pct == null ? "—" : `${p.pct}%`}</div>
+                      <div style={{ marginTop: "4px", fontFamily: "'Playfair Display', serif", fontSize: "11px", color: "rgba(201,168,76,0.6)" }}>
+                        {editingCoeffs
+                          ? <input type="number" min="0" step="0.5" value={moneyCoeffs[p.key] ?? 0} onChange={(e) => saveMoneyCoeffs({ ...moneyCoeffs, [p.key]: Math.max(0, Number(e.target.value) || 0) })}
+                              style={{ width: "54px", textAlign: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(201,168,76,0.3)", color: "#F5D98B", fontFamily: "'Playfair Display', serif", fontSize: "11px", padding: "3px", outline: "none" }} />
+                          : `×${moneyCoeffs[p.key] ?? 0}`}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Trading Hours — the plan's hours, with missed hours carried onto the days left */}
             {hoursData && (
