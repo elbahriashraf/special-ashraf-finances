@@ -804,7 +804,7 @@ export default function App() {
   const [tradingHours, setTradingHours] = useState(() => {
     try { const r = localStorage.getItem(TRADING_HOURS_KEY); return r ? JSON.parse(r) : null; } catch { return null; }
   });
-  // Money Score — Overall + Discipline Rate (published by the main app's dashboard) + trading hours.
+  // Money Score — Overall + Discipline on time (published by the main app's dashboard) + trading hours.
   const MONEY_INPUTS_KEY = "sa_money_score_inputs", MONEY_COEFFS_KEY = "sa_money_score_coeffs";
   const [moneyInputs, setMoneyInputs] = useState(() => {
     try { const r = localStorage.getItem(MONEY_INPUTS_KEY); return r ? JSON.parse(r) : null; } catch { return null; }
@@ -1041,6 +1041,19 @@ export default function App() {
       const n = daysUpToYesterday + (doneToday > 0 ? 1 : 0);
       avg = n > 0 ? (total - (doneToday > 0 ? 0 : doneToday)) / n : null;
     }
+    // Last 30 days (today only once it has hours), from the first day of work at most.
+    let avg30 = null;
+    if (first) {
+      let sum = 0, n = 0;
+      for (let i = 0; i < 30; i++) {
+        const d = new Date(now); d.setDate(d.getDate() - i);
+        const k = keyOf(d);
+        if (k < first) break;
+        if (i === 0 && doneToday <= 0) continue;
+        sum += Number(byDay[k]) || 0; n++;
+      }
+      avg30 = n > 0 ? sum / n : null;
+    }
     const wLabel = (d) => new Date(now.getFullYear(), now.getMonth(), d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     return {
       rows: [
@@ -1048,16 +1061,16 @@ export default function App() {
         { label: "Weekly", sub: `${wLabel(wStartDay)} – ${wLabel(wEndDay)}`, done: doneWeek, target: weekTarget },
         { label: "Daily", sub: now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), done: doneToday, target: dayTarget },
       ],
-      total, avg, since: first,
+      total, avg, avg30, since: first,
     };
   })();
   // Money Score: each part in %, weighted by its coefficient. Trading hours = your average
-  // hours per day ÷ 5 h (capped at 100%).
+  // hours per day over the last 30 days ÷ 5 h (capped at 100%); Discipline = on time.
   const moneyScore = (() => {
     const parts = [
-      { key: "hours", label: "Trading hours", pct: hoursData && hoursData.avg != null ? Math.min(100, Math.round((hoursData.avg / 5) * 100)) : null, sub: hoursData && hoursData.avg != null ? `${(Math.round(hoursData.avg * 10) / 10)} h / 5 h a day` : "" },
+      { key: "hours", label: "Trading hours", pct: hoursData && hoursData.avg30 != null ? Math.min(100, Math.round((hoursData.avg30 / 5) * 100)) : null, sub: hoursData && hoursData.avg30 != null ? `${(Math.round(hoursData.avg30 * 10) / 10)} h / 5 h a day · last 30 days` : "" },
       { key: "overall", label: "Overall", pct: moneyInputs && moneyInputs.overall != null ? Math.round(moneyInputs.overall) : null, sub: "continuous goals · this season" },
-      { key: "discipline", label: "Discipline Rate", pct: moneyInputs && moneyInputs.discipline != null ? Math.round(moneyInputs.discipline) : null, sub: "this season" },
+      { key: "discipline", label: "Discipline", pct: moneyInputs && moneyInputs.discipline != null && moneyInputs.disciplineKind === "on-time" ? Math.round(moneyInputs.discipline) : null, sub: "on time · this season" },
     ];
     let w = 0, sum = 0;
     parts.forEach((p) => { const c = Number(moneyCoeffs[p.key]) || 0; if (p.pct != null && c > 0) { w += c; sum += p.pct * c; } });
