@@ -798,11 +798,27 @@ export default function App() {
     try { const r = localStorage.getItem(PLAN_SUMMARY_KEY); return r ? JSON.parse(r) : null; } catch { return null; }
   });
   const [refreshingPlan, setRefreshingPlan] = useState(false);
+  // Trading hours — published by the main app: the Trading tab's planned hours per month
+  // and the real "Learn Trading" hours per day.
+  const TRADING_HOURS_KEY = "sa_trading_hours";
+  const [tradingHours, setTradingHours] = useState(() => {
+    try { const r = localStorage.getItem(TRADING_HOURS_KEY); return r ? JSON.parse(r) : null; } catch { return null; }
+  });
+  const pullTradingHours = () => cloudLoad(TRADING_HOURS_KEY).then((remote) => {
+    if (remote) { setTradingHours(remote); try { localStorage.setItem(TRADING_HOURS_KEY, JSON.stringify(remote)); } catch { } }
+  });
+  useEffect(() => {
+    const id = setInterval(pullTradingHours, 60000);
+    const onVis = () => { if (document.visibilityState === "visible") pullTradingHours(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
+  }, []);
   // Pulls both this app's own transaction log AND the main app's published
   // plan summary from the cloud in one go — one button, both refreshed.
   const refreshFromMainApp = () => {
     setRefreshingPlan(true);
     Promise.all([
+      pullTradingHours(),
       cloudLoad(PLAN_SUMMARY_KEY).then((remote) => {
         if (remote) {
           setPlanSummary(remote);
@@ -967,6 +983,59 @@ export default function App() {
       showPct: dailyAllowance > 0 ? Math.round((outToday / dailyAllowance) * 100) : null,
     },
   ];
+
+  // ── Trading hours ──
+  // Monthly is the plan's number for the month (fixed). Daily and weekly carry what's missed:
+  // daily = what's left of the month ÷ days left (today included); weekly = what's left of the
+  // month at the start of the week, spread over the days left, × this week's days in the month.
+  // Mastery = every hour ever done toward 10,000; average per day since the first day of work.
+  const hoursData = (() => {
+    if (!tradingHours || !tradingHours.doneByDay) return null;
+    const pad = (n) => String(n).padStart(2, "0");
+    const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const now = new Date(); now.setHours(12, 0, 0, 0);
+    const today = keyOf(now), monthK = today.slice(0, 7);
+    const byDay = tradingHours.doneByDay || {};
+    const doneSum = (pred) => Object.entries(byDay).reduce((a, [k, v]) => (pred(k) ? a + (Number(v) || 0) : a), 0);
+    const planned = Number((tradingHours.plannedByMonth || {})[monthK]) || 0;
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const doneMonth = doneSum((k) => k.startsWith(monthK));
+    const doneToday = Number(byDay[today]) || 0;
+    // Daily
+    const beforeToday = doneSum((k) => k.startsWith(monthK) && k < today);
+    const daysLeft = monthEnd - now.getDate() + 1;
+    const dayTarget = planned > 0 ? Math.max(0, planned - beforeToday) / daysLeft : null;
+    // Weekly (Monday → Sunday, inside this month)
+    const dow = (now.getDay() + 6) % 7; // 0 = Monday
+    const wStartDay = Math.max(1, now.getDate() - dow);
+    const wEndDay = Math.min(monthEnd, wStartDay + (6 - ((new Date(now.getFullYear(), now.getMonth(), wStartDay).getDay() + 6) % 7)));
+    const wStartK = `${monthK}-${pad(wStartDay)}`;
+    const beforeWeek = doneSum((k) => k.startsWith(monthK) && k < wStartK);
+    const daysLeftAtWeek = monthEnd - wStartDay + 1;
+    const weekTarget = planned > 0 ? Math.max(0, planned - beforeWeek) * (wEndDay - wStartDay + 1) / daysLeftAtWeek : null;
+    const doneWeek = doneSum((k) => k >= wStartK && k <= today && k.startsWith(monthK));
+    // Mastery
+    const total = doneSum(() => true);
+    const workedDays = Object.keys(byDay).filter((k) => (Number(byDay[k]) || 0) > 0).sort();
+    const first = workedDays[0];
+    let avg = null;
+    if (first) {
+      const f = new Date(first + "T12:00:00");
+      const daysUpToYesterday = Math.round((now - f) / 86400000); // days before today since the first day
+      const n = daysUpToYesterday + (doneToday > 0 ? 1 : 0);
+      avg = n > 0 ? (total - (doneToday > 0 ? 0 : doneToday)) / n : null;
+    }
+    const wLabel = (d) => new Date(now.getFullYear(), now.getMonth(), d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return {
+      rows: [
+        { label: "Monthly", sub: now.toLocaleDateString("en-US", { month: "long", year: "numeric" }), done: doneMonth, target: planned > 0 ? planned : null },
+        { label: "Weekly", sub: `${wLabel(wStartDay)} – ${wLabel(wEndDay)}`, done: doneWeek, target: weekTarget },
+        { label: "Daily", sub: now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), done: doneToday, target: dayTarget },
+      ],
+      total, avg, since: first,
+    };
+  })();
+  const fmtH = (v) => { const r = Math.round((Number(v) || 0) * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 
   /* ─── Tracking form state ─── */
   const [amount, setAmount] = useState("");
@@ -1382,6 +1451,56 @@ export default function App() {
                 })}
               </div>
             </section>
+
+            {/* Trading Hours — the plan's hours, with missed hours carried onto the days left */}
+            {hoursData && (
+              <section className="sa-balance-section" style={{
+                textAlign: "center", padding: "26px 20px", marginBottom: "22px",
+                border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
+                background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
+                boxSizing: "border-box",
+              }}>
+                <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "18px" }}>
+                  Trading Hours
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "18px" }}>
+                  {hoursData.rows.map((r) => {
+                    if (r.target == null) return null;
+                    const reached = r.done >= r.target - 0.05;
+                    const left = Math.max(0, r.target - r.done);
+                    const tone = reached ? { color: "#3CB371" } : { background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" };
+                    return (
+                      <div key={r.label} style={{ textAlign: "center" }}>
+                        <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11px", color: "rgba(201,168,76,0.55)", marginBottom: "6px", lineHeight: 1.3 }}>
+                          {r.label}
+                          <span style={{ display: "block", fontSize: "9px", color: "rgba(201,168,76,0.4)" }}>{r.sub}</span>
+                        </div>
+                        <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "16px", fontWeight: 600, ...tone }}>
+                          {fmtH(r.done)} <span style={{ fontSize: "11px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>/</span> {fmtH(r.target)} <span style={{ fontSize: "10px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>h</span>
+                        </div>
+                        <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "12px", fontWeight: 600, marginTop: "4px", ...tone }}>
+                          {reached ? "Done ✓" : <>{fmtH(left)} <span style={{ fontSize: "9px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>h left</span></>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div style={{ textAlign: "center" }}>
+                    <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11px", color: "rgba(201,168,76,0.55)", marginBottom: "6px", lineHeight: 1.3 }}>
+                      Mastery
+                      <span style={{ display: "block", fontSize: "9px", color: "rgba(201,168,76,0.4)" }}>{hoursData.since ? `Since ${new Date(hoursData.since + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "10,000 hours"}</span>
+                    </div>
+                    <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "16px", fontWeight: 600, background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>
+                      {fmt(Math.round(hoursData.total))} <span style={{ fontSize: "11px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>/</span> 10,000 <span style={{ fontSize: "10px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>h</span>
+                    </div>
+                    {hoursData.avg != null && (
+                      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "12px", fontWeight: 600, marginTop: "4px", color: hoursData.avg >= 5 ? "#3CB371" : "#C0392B" }}>
+                        {fmtH(hoursData.avg)} <span style={{ fontSize: "9px", fontFamily: "'Cormorant', serif" }}>h / day avg</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
 
           </div>
         )}
