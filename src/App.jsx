@@ -2035,7 +2035,7 @@ export default function App() {
                         className="sa-lux-input" style={{ ...field, fontSize: "42px", fontWeight: 700 }} />
                     )}
                     {txStep === "amount" && (
-                      <div style={{ textAlign: "center", fontFamily: "'Cinzel', serif", fontSize: "10px", fontWeight: 600, letterSpacing: "0.45em", paddingLeft: "0.45em", margin: "2px 0 7px", pointerEvents: "none",
+                      <div style={{ textAlign: "center", fontFamily: "'Cinzel', serif", fontSize: "9px", fontWeight: 600, letterSpacing: "0.45em", paddingLeft: "0.45em", lineHeight: 1, margin: "1px 0 4px", pointerEvents: "none",
                         background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>{CURRENCY}</div>
                     )}
                     {txStep === "comment" && (
