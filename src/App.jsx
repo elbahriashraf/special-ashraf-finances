@@ -1089,6 +1089,10 @@ export default function App() {
   const [flow, setFlow] = useState("in");
   const [incomeType, setIncomeType] = useState("");
   const [txTypeAttempted, setTxTypeAttempted] = useState(false); // shows the required-cue only after a failed submit, not on first load
+  // Guided entry: Money In / Out → amount → comment → type → recorded. null = only the two buttons.
+  const [txStep, setTxStep] = useState(null); // null | "amount" | "comment" | "type"
+  const [txFlash, setTxFlash] = useState(null); // last recorded {type, amount}, shown briefly
+  const [txShake, setTxShake] = useState(false); // a required box left empty
   const [txTypesIn, setTxTypesIn] = useState(() => {
     try { const r = localStorage.getItem(TX_TYPES_KEY_IN); return r ? JSON.parse(r) : DEFAULT_TX_TYPES_IN; } catch { return DEFAULT_TX_TYPES_IN; }
   });
@@ -1145,6 +1149,15 @@ export default function App() {
     };
     setFin((p) => ({ ...p, txs: [tx, ...p.txs] }));
     setAmount(""); setComment(""); setIncomeType(""); setTxTypeAttempted(false);
+    setTxStep(null);
+    setTxFlash({ type: tx.type, amount: tx.amount });
+    setTimeout(() => setTxFlash(null), 2200);
+  };
+  const txNext = () => {
+    const nope = () => { setTxShake(true); setTimeout(() => setTxShake(false), 400); };
+    if (txStep === "amount") { const v = parseFloat(amount); if (!v || v <= 0) return nope(); setTxStep("comment"); return; }
+    if (txStep === "comment") { if (!comment.trim()) return nope(); setTxStep("type"); return; }
+    if (txStep === "type") { if (!incomeType) return nope(); addTx(); }
   };
 
   const deleteTx = (id) => setFin((p) => ({ ...p, txs: p.txs.filter((t) => t.id !== id) }));
@@ -1747,94 +1760,63 @@ export default function App() {
         {tab === "tracking" && (
           <div style={{ animation: "saFadeUp 0.45s ease" }}>
 
-            {/* Entry form */}
-            <section className="sa-form-section" style={{
-              border: "1px solid rgba(201,168,76,0.25)", borderRadius: "1px", padding: "26px 26px 24px", marginBottom: "34px",
-              background: "radial-gradient(ellipse at 50% 0%, rgba(201,168,76,0.06) 0%, transparent 70%)",
-            }}>
-              <div style={{ fontFamily: "'Cormorant', serif", fontSize: "12px", letterSpacing: "0.3em", textTransform: "uppercase", color: "rgba(201,168,76,0.8)", marginBottom: "20px" }}>Record Movement</div>
+            {/* Entry — Money In / Money Out, then one box at a time: amount → comment → type */}
+            <section style={{ marginBottom: "22px" }}>
+              <FlowToggle value={txStep ? flow : null} onChange={(v) => {
+                if (txStep && v === flow) { setTxStep(null); return; } // tap the open one again to cancel
+                setFlow(v); setAmount(""); setComment(""); setIncomeType(""); setTxTypeAttempted(false); setAddingNewType(false);
+                setTxStep("amount");
+              }} />
 
-              <FlowToggle value={flow} onChange={(v) => { setFlow(v); setIncomeType(""); setTxTypeAttempted(false); }} />
+              {txStep && (() => {
+                const box = {
+                  width: "100%", boxSizing: "border-box", padding: "14px 54px 14px 16px", background: "rgba(250,248,243,0.03)",
+                  border: `1px solid ${txShake ? "#C0392B" : "rgba(201,168,76,0.3)"}`, borderRadius: "1px", outline: "none",
+                  transition: "border-color 0.2s",
+                };
+                const nextBtn = (last) => (
+                  <button onClick={txNext} title={last ? "Record" : "Next"} style={{
+                    position: "absolute", right: "6px", top: "50%", transform: "translateY(-50%)",
+                    width: "38px", height: "34px", cursor: "pointer",
+                    background: "rgba(201,168,76,0.14)", border: "1px solid rgba(201,168,76,0.45)", borderRadius: "1px",
+                    color: GOLD_LIGHT, fontSize: "15px", lineHeight: 1,
+                  }}>{last ? "✓" : "→"}</button>
+                );
+                const key = (e) => { if (e.key === "Enter") { e.preventDefault(); txNext(); } if (e.key === "Escape") setTxStep(null); };
+                return (
+                  <div key={txStep} style={{ position: "relative", marginTop: "12px", animation: "saFadeUp 0.25s ease" }}>
+                    {txStep === "amount" && (
+                      <input autoFocus type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={key}
+                        placeholder={CURRENCY} style={{ ...box, fontFamily: "'Playfair Display', serif", fontSize: "18px", color: GOLD_LIGHT }} />
+                    )}
+                    {txStep === "comment" && (
+                      <input autoFocus value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={key}
+                        placeholder="Comment" style={{ ...box, fontFamily: "'Cormorant', serif", fontSize: "16px", color: CREAM }} />
+                    )}
+                    {txStep === "type" && (addingNewType ? (
+                      <input autoFocus value={newTypeDraft} onChange={(e) => setNewTypeDraft(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") commitNewType(); if (e.key === "Escape") { setAddingNewType(false); setNewTypeDraft(""); } }}
+                        onBlur={commitNewType} placeholder="New type name…"
+                        style={{ ...box, fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "15px", color: CREAM }} />
+                    ) : (
+                      <select autoFocus value={incomeType} onKeyDown={key}
+                        onChange={(e) => { if (e.target.value === "__add_new__") { setAddingNewType(true); return; } setIncomeType(e.target.value); }}
+                        style={{ ...box, fontFamily: "'Cormorant', serif", fontStyle: incomeType ? "normal" : "italic", fontSize: "15px", color: incomeType ? CREAM : "rgba(250,248,243,0.45)", appearance: "none", cursor: "pointer" }}>
+                        <option value="" style={{ background: INK, fontStyle: "italic" }}>Type</option>
+                        {txTypes.map((t) => <option key={t} value={t} style={{ background: INK, fontStyle: "normal" }}>{t}</option>)}
+                        <option value="__add_new__" style={{ background: INK, fontStyle: "italic", color: GOLD }}>+ Add new type…</option>
+                      </select>
+                    ))}
+                    {!(txStep === "type" && addingNewType) && nextBtn(txStep === "type")}
+                  </div>
+                );
+              })()}
 
-              <div className="sa-form-row" style={{ display: "flex", gap: "12px", marginTop: "16px", flexWrap: "wrap" }}>
-                <div style={{ flex: "0 0 180px", minWidth: "150px" }}>
-                  <input
-                    type="number" inputMode="decimal" value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && addTx()}
-                    placeholder="$"
-                    style={{
-                      width: "100%", padding: "14px 16px", background: "rgba(250,248,243,0.03)",
-                      border: "1px solid rgba(201,168,76,0.25)", borderRadius: "1px",
-                      fontFamily: "'Playfair Display', serif", fontSize: "18px", color: GOLD_LIGHT,
-                    }}
-                  />
+              {txFlash && !txStep && (
+                <div style={{ textAlign: "center", marginTop: "10px", fontFamily: "'Playfair Display', serif", fontSize: "13px", color: "#3CB371", animation: "saFadeUp 0.25s ease" }}>
+                  ✓ {txFlash.type === "in" ? "+" : "−"}{fmt(txFlash.amount)} {CURRENCY} recorded
                 </div>
-                <div style={{ flex: 1, minWidth: "200px" }}>
-                  <input
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && addTx()}
-                    placeholder="Comment"
-                    style={{
-                      width: "100%", padding: "14px 16px", background: "rgba(250,248,243,0.03)",
-                      border: "1px solid rgba(201,168,76,0.18)", borderRadius: "1px",
-                      fontFamily: "'Cormorant', serif", fontSize: "16px", color: CREAM,
-                    }}
-                  />
-                </div>
-                <div style={{ flex: "0 0 170px", minWidth: "150px" }}>
-                  {addingNewType ? (
-                    <input
-                      autoFocus
-                      value={newTypeDraft}
-                      onChange={(e) => setNewTypeDraft(e.target.value)}
-                      onBlur={commitNewType}
-                      onKeyDown={(e) => { if (e.key === "Enter") commitNewType(); if (e.key === "Escape") { setAddingNewType(false); setNewTypeDraft(""); } }}
-                      placeholder="New type name…"
-                      style={{
-                        width: "100%", padding: "14px 14px", background: "rgba(250,248,243,0.03)",
-                        border: "1px solid rgba(201,168,76,0.4)", borderRadius: "1px",
-                        fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "14px", color: CREAM,
-                      }}
-                    />
-                  ) : (
-                    <select
-                      value={incomeType}
-                      onChange={(e) => {
-                        if (e.target.value === "__add_new__") { setAddingNewType(true); return; }
-                        setIncomeType(e.target.value);
-                        setTxTypeAttempted(false);
-                      }}
-                      style={{
-                        width: "100%", padding: "14px 14px", background: "rgba(250,248,243,0.03)",
-                        border: `1px solid ${txTypeAttempted && !incomeType ? "#C0392B" : "rgba(201,168,76,0.18)"}`,
-                        borderRadius: "1px",
-                        fontFamily: "'Cormorant', serif", fontStyle: incomeType ? "normal" : "italic",
-                        fontSize: "14px", color: incomeType ? CREAM : (txTypeAttempted ? "#E88" : "rgba(250,248,243,0.4)"),
-                        appearance: "none", cursor: "pointer",
-                      }}
-                    >
-                      <option value="" style={{ background: INK, fontStyle: "italic" }}>Type *</option>
-                      {txTypes.map((t) => (
-                        <option key={t} value={t} style={{ background: INK, fontStyle: "normal" }}>{t}</option>
-                      ))}
-                      <option value="__add_new__" style={{ background: INK, fontStyle: "italic", color: GOLD }}>+ Add new type…</option>
-                    </select>
-                  )}
-                </div>
-              </div>
-
-              <button onClick={addTx} style={{
-                marginTop: "16px", width: "100%", padding: "15px", cursor: "pointer",
-                background: "linear-gradient(90deg, rgba(201,168,76,0.14), rgba(201,168,76,0.22), rgba(201,168,76,0.14))",
-                border: `1px solid rgba(201,168,76,0.5)`, borderRadius: "1px",
-                fontFamily: "'Cormorant', serif", fontSize: "15px", fontWeight: 600,
-                letterSpacing: "0.3em", textTransform: "uppercase", color: GOLD_LIGHT,
-                transition: "all 0.25s ease",
-              }}>
-                Record
-              </button>
+              )}
             </section>
 
             {/* Search + Sort */}
@@ -1979,11 +1961,7 @@ export default function App() {
             </div>
 
             {/* Ledger */}
-            {sortedTxs.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "50px 20px", fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "17px", color: "rgba(250,248,243,0.3)" }}>
-                {txs.length === 0 ? "No movements yet. Record the first one above." : "No movements match that search."}
-              </div>
-            ) : isAmountSort ? (
+            {sortedTxs.length === 0 ? null : isAmountSort ? (
               <div style={{ marginBottom: "28px" }}>
                 {sortedTxs.map((t) => (
                   <div key={t.id} className="sa-ledger-row" style={{
