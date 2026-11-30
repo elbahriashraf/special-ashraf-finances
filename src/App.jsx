@@ -2018,35 +2018,34 @@ export default function App() {
                 const LUX = "#E3C77E";
                 const field = {
                   width: "100%", boxSizing: "border-box", padding: "6px 10px", background: "transparent", textAlign: "center",
-                  border: "none", outline: "none", display: "block", color: LUX, caretColor: LUX,
+                  border: "none", outline: "none", display: "block", color: LUX, caretColor: "transparent",
                   textShadow: "0 0 18px rgba(212,175,55,0.22)",
                 };
                 const key = (e) => { if (e.key === "Enter") { e.preventDefault(); txNext(); } if (e.key === "Escape") txGo(() => setTxStep(null)); };
                 return (
-                  <div key={txStep} style={{ position: "relative", padding: "18px 0", animation: txShake ? "saShakeX 0.4s ease" : anim }}>
+                  <div key={txStep} style={{ position: "relative", padding: "18px 0", minHeight: "92px", display: "flex", flexDirection: "column", justifyContent: "center", animation: txShake ? "saShakeX 0.4s ease" : anim }}>
                     {txStep === "amount" && (
                       <input autoFocus type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={key}
-                        placeholder={CURRENCY} className="sa-lux-input" style={{ ...field, fontFamily: "'Playfair Display', serif", fontSize: "40px", fontWeight: 600, letterSpacing: "0.02em" }} />
+                        className="sa-lux-input" style={{ ...field, fontFamily: "'Playfair Display', serif", fontSize: "40px", fontWeight: 600, letterSpacing: "0.02em" }} />
                     )}
                     {txStep === "comment" && (
                       <input autoFocus value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={key}
-                        placeholder="Comment" className="sa-lux-input" style={{ ...field, fontFamily: "'Cormorant', serif", fontSize: "24px" }} />
+                        aria-label="Comment" className="sa-lux-input" style={{ ...field, fontFamily: "'Cormorant', serif", fontSize: "24px" }} />
                     )}
                     {txStep === "type" && (addingNewType ? (
                       <input autoFocus value={newTypeDraft} onChange={(e) => setNewTypeDraft(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Enter") commitNewType(); if (e.key === "Escape") { setAddingNewType(false); setNewTypeDraft(""); } }}
-                        onBlur={commitNewType} placeholder="New type name…" className="sa-lux-input"
+                        onBlur={commitNewType} aria-label="New type" className="sa-lux-input"
                         style={{ ...field, fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "22px" }} />
                     ) : (
                       <select autoFocus value={incomeType} onKeyDown={key}
                         onChange={(e) => { if (e.target.value === "__add_new__") { setAddingNewType(true); return; } setIncomeType(e.target.value); }}
                         style={{ ...field, textAlignLast: "center", fontFamily: "'Cormorant', serif", fontStyle: incomeType ? "normal" : "italic", fontSize: "24px", color: incomeType ? LUX : "rgba(227,199,126,0.45)", appearance: "none", WebkitAppearance: "none", cursor: "pointer" }}>
-                        <option value="" style={{ background: INK, fontStyle: "italic" }}>Type</option>
+                        <option value="" style={{ background: INK }}></option>
                         {txTypes.map((t) => <option key={t} value={t} style={{ background: INK, fontStyle: "normal" }}>{t}</option>)}
                         <option value="__add_new__" style={{ background: INK, fontStyle: "italic", color: GOLD }}>+ Add new type…</option>
                       </select>
                     ))}
-                    <div style={{ height: "1px", width: "72%", margin: "18px auto 0", background: `linear-gradient(90deg, transparent, ${txShake ? "#C0392B" : "rgba(227,199,126,0.75)"}, transparent)`, transition: "background 0.2s" }} />
                   </div>
                 );
               })()}
