@@ -473,7 +473,7 @@ function GlobalStyle({ bg }) {
 
   return (
     <style>{`
-      @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Cormorant:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Cinzel:wght@400;500;600;700;900&family=Cinzel+Decorative:wght@700;900&display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Cormorant:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Cinzel:wght@400;500;600;700;900&family=Bodoni+Moda:opsz,wght@6..96,400..900&display=swap');
       * { box-sizing: border-box; margin: 0; padding: 0; }
       html, body { overscroll-behavior-x: none; }
       html, body, #root { min-height: 100%; background: ${bg}; background-attachment: fixed; scrollbar-width: none; -ms-overflow-style: none; }
@@ -1997,8 +1997,8 @@ export default function App() {
                 const line = txShake ? "#C0392B" : "rgba(201,168,76,0.45)";
                 if (txFlash) return (
                   <div key="recorded" style={{ textAlign: "center", padding: "20px 0", animation: txLeaving ? anim : "saFadeUp 0.35s ease" }}>
-                    <div style={{ fontFamily: "'Cinzel Decorative', 'Cinzel', serif", fontSize: "34px", fontWeight: 700, letterSpacing: "0.02em", background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>
-                      {txFlash.type === "in" ? "+" : "−"}{groupAmount(String(txFlash.amount))} <span style={{ fontFamily: "'Cinzel', serif", fontSize: "12px", fontWeight: 600, letterSpacing: "0.3em" }}>{CURRENCY}</span>
+                    <div style={{ fontFamily: "'Bodoni Moda', 'Didot', serif", fontOpticalSizing: "auto", fontVariantNumeric: "lining-nums", fontSize: "38px", fontWeight: 500, letterSpacing: "0.02em", background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>
+                      {txFlash.type === "in" ? "+" : "−"}{groupAmount(String(txFlash.amount))} <span style={{ fontSize: "12px", letterSpacing: "0.3em" }}>{CURRENCY}</span>
                     </div>
                     <div style={{ fontFamily: "'Cinzel', serif", fontSize: "10px", letterSpacing: "0.35em", textTransform: "uppercase", color: "rgba(201,168,76,0.6)", marginTop: "8px" }}>{txFlash.comment} · {txFlash.incomeType}</div>
                   </div>
@@ -2033,7 +2033,7 @@ export default function App() {
                     {txStep === "amount" && (
                       <input autoFocus type="text" inputMode="decimal" value={groupAmount(amount)} onKeyDown={key}
                         onChange={(e) => { const raw = e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"); setAmount(raw); }}
-                        className="sa-lux-input" style={{ ...field, fontFamily: "'Cinzel Decorative', 'Cinzel', serif", fontSize: "46px", fontWeight: 700, letterSpacing: "0.02em", lineHeight: 1, padding: "6px 10px 0", height: "54px" }} />
+                        className="sa-lux-input" style={{ ...field, fontFamily: "'Bodoni Moda', 'Didot', serif", fontOpticalSizing: "auto", fontVariantNumeric: "lining-nums", fontSize: "50px", fontWeight: 500, letterSpacing: "0.02em", lineHeight: 1, padding: "6px 10px 0", height: "54px" }} />
                     )}
                     {txStep === "amount" && (
                       <div style={{ textAlign: "center", fontFamily: "'Cinzel', serif", fontSize: "9px", fontWeight: 600, letterSpacing: "0.45em", paddingLeft: "0.45em", lineHeight: 1, margin: "5px 0 4px", pointerEvents: "none",
@@ -2060,7 +2060,7 @@ export default function App() {
                     {/* where to tap — a faded gold line hugging the text, as wide as what's written */}
                     {(() => {
                       const shown = (txStep === "amount" ? groupAmount(amount) : txStep === "comment" ? comment : (addingNewType ? newTypeDraft : incomeType)).toUpperCase();
-                      const font = txStep === "amount" ? "700 46px 'Cinzel Decorative', serif" : "600 22px Cinzel, serif";
+                      const font = txStep === "amount" ? "500 50px 'Bodoni Moda', serif" : "600 22px Cinzel, serif";
                       let w = 0;
                       try { const c = (window.__saMeasure ||= document.createElement("canvas").getContext("2d")); c.font = font; w = c.measureText(shown || "").width * 1.08; } catch { }
                       const width = Math.min(Math.max(w + 70, 160), 560);
