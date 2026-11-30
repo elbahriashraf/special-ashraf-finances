@@ -2034,6 +2034,10 @@ export default function App() {
                         onChange={(e) => { const raw = e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"); setAmount(raw); }}
                         className="sa-lux-input" style={{ ...field, fontSize: "42px", fontWeight: 700 }} />
                     )}
+                    {txStep === "amount" && (
+                      <div style={{ textAlign: "center", fontFamily: "'Cinzel', serif", fontSize: "10px", fontWeight: 600, letterSpacing: "0.45em", paddingLeft: "0.45em", margin: "2px 0 7px", pointerEvents: "none",
+                        background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>{CURRENCY}</div>
+                    )}
                     {txStep === "comment" && (
                       <input autoFocus value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={key}
                         aria-label="Comment" className="sa-lux-input" style={{ ...field, fontSize: "22px", fontWeight: 600, textTransform: "uppercase" }} />
