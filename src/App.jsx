@@ -773,6 +773,7 @@ export default function App() {
   });
   const [editingCoeffs, setEditingCoeffs] = useState(false);
   const [moneyPanelOpen, setMoneyPanelOpen] = useState(false);
+  const [journalOpen, setJournalOpen] = useState(false); // Tracking: the journal of all movements, opened by the icon under the header
   const saveMoneyCoeffs = (next) => { setMoneyCoeffs(next); try { localStorage.setItem(MONEY_COEFFS_KEY, JSON.stringify(next)); } catch { } cloudSave(MONEY_COEFFS_KEY, next); };
   useEffect(() => { cloudLoad(MONEY_COEFFS_KEY).then((r) => { if (r && typeof r === "object") { setMoneyCoeffs(r); try { localStorage.setItem(MONEY_COEFFS_KEY, JSON.stringify(r)); } catch { } } }); }, []);
   const pullTradingHours = () => Promise.all([
@@ -1253,6 +1254,14 @@ export default function App() {
               The Money Game
             </span>
           </h1>
+          {tab === "tracking" && (
+            <button onClick={() => setJournalOpen((v) => !v)} title={journalOpen ? "Back to recording" : "View journal"}
+              style={{ marginTop: "10px", background: "none", border: "none", cursor: "pointer", padding: "4px", opacity: journalOpen ? 1 : 0.7 }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={journalOpen ? "#F5D98B" : "#C9A84C"} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z" /><path d="M4 21.5V4.5" /><path d="M8 7h8M8 11h8M8 15h5" />
+              </svg>
+            </button>
+          )}
         </header>
 
         {themePanelOpen && (
@@ -1323,7 +1332,7 @@ export default function App() {
               </div>
             )}
 
-            {/* One screen: Balance | Money Score · Target | Daily | Sadaqah · Spending | Trading Hours */}
+            {/* Dashboard: Balance | Money Score · Actual Target | Daily Spending */}
             <div className="sa-dash-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "12px", marginBottom: "12px", alignItems: "stretch" }}>
             {/* Actual balance */}
             <section className="sa-balance-section" style={{
@@ -1378,7 +1387,7 @@ export default function App() {
                     </div>
                     <div style={{
                       fontFamily: "'Playfair Display', serif", fontSize: "22px", fontWeight: 600,
-                      ...(reached ? { color: "#3CB371" } : { background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }),
+                      background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
                     }}>
                       {reached ? `+${fmt(Math.round(-actualTarget))}` : fmt(Math.round(actualTarget))} <span style={{ fontSize: "12px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
                     </div>
@@ -1446,69 +1455,16 @@ export default function App() {
                   </section>
                 );
               })()}
-            {/* Weekly Sadaqah — 10% of net Trading income (In − Out), Friday-only checkable */}
-            {(() => {
-              const sadaqahTxs = txs.filter((t) => t.type === "out" && t.incomeType === "Sadaqah");
-              const lastSadaqahDate = sadaqahTxs.length
-                ? sadaqahTxs.reduce((max, t) => (t.date > max ? t.date : max), sadaqahTxs[0].date)
-                : null;
-              const inWindow = txs.filter((t) => t.incomeType === "Trading" && (!lastSadaqahDate || t.date > lastSadaqahDate));
-              const tradingIn = inWindow.filter((t) => t.type === "in").reduce((s, t) => s + t.amount, 0);
-              const tradingOut = inWindow.filter((t) => t.type === "out").reduce((s, t) => s + t.amount, 0);
-              const sadaqahDue = Math.max(0, (tradingIn - tradingOut) * 0.10);
-              const today = todayKey();
-              const isFriday = new Date().getDay() === 5;
-              const paidToday = sadaqahTxs.some((t) => t.date === today);
-
-              const toggleSadaqah = () => {
-                if (!isFriday) return;
-                if (paidToday) {
-                  setFin((p) => ({ ...p, txs: p.txs.filter((t) => !(t.type === "out" && t.incomeType === "Sadaqah" && t.date === today)) }));
-                } else {
-                  if (sadaqahDue <= 0) return;
-                  const tx = {
-                    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-                    type: "out", amount: Math.round(sadaqahDue * 100) / 100,
-                    comment: "Weekly Sadaqah",
-                    incomeType: "Sadaqah",
-                    date: today,
-                    ts: Date.now(),
-                  };
-                  setFin((p) => ({ ...p, txs: [tx, ...p.txs] }));
-                }
-              };
-
-              return (
-                <section
-                  className="sa-balance-section"
-                  onClick={toggleSadaqah}
-                  style={{
-                    textAlign: "center", padding: "16px 14px", marginBottom: 0,
-                    border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
-                    background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
-                    boxSizing: "border-box",
-                    cursor: isFriday ? "pointer" : "default",
-                    opacity: isFriday || paidToday ? 1 : 0.75,
-                  }}
-                  title={isFriday ? (paidToday ? "Undo this week's Sadaqah" : "Mark Sadaqah as paid") : "Only checkable on Fridays"}
-                >
-                  <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: paidToday ? "#3CB371" : "rgba(201,168,76,0.65)", marginBottom: "2px" }}>
-                    Weekly Sadaqah
-                  </div>
-                  <div style={{
-                    fontFamily: "'Playfair Display', serif", fontSize: "22px", fontWeight: 600,
-                    ...(paidToday
-                      ? { color: "#3CB371" }
-                      : { background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }),
-                  }}>
-                    {fmt(Math.round(sadaqahDue))} <span style={{ fontSize: "12px", fontFamily: "'Cormorant', serif", color: paidToday ? "rgba(60,179,113,0.7)" : "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
-                  </div>
-                </section>
-              );
-            })()}
-
             </div>
 
+          </div>
+        )}
+
+        {/* ═══════════ THE PLAN ═══════════ */}
+        {tab === "plan" && (
+          <div style={{ animation: "saFadeUp 0.45s ease" }}>
+
+            {/* Spending & Trading Hours — moved here from the Dashboard */}
             <div className="sa-dash-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "12px", marginBottom: "12px", alignItems: "stretch" }}>
             {/* Spending — over/under the 20% allowance */}
             <section className="sa-balance-section" style={{
@@ -1613,6 +1569,143 @@ export default function App() {
             </div>
 
 
+            {!planSummary ? (
+              <div style={{ textAlign: "center", padding: "60px 20px", fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "16px", color: "rgba(250,248,243,0.3)" }}>
+                No plan published yet — open Special Ashraf Finances in The Process (main app) once to sync this month's target.
+              </div>
+            ) : (() => {
+              return (
+                <>
+                  <div className="sa-plan-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", marginBottom: "22px" }}>
+                    <div className="sa-plan-card" style={{
+                      position: "relative",
+                      border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px", padding: "22px 22px 18px",
+                      background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
+                    }}>
+                      <button onClick={refreshFromMainApp} disabled={refreshingPlan} aria-label="Refresh from Main App" style={{
+                        position: "absolute", top: "10px", right: "10px",
+                        background: "none", border: "none", padding: "4px",
+                        cursor: refreshingPlan ? "default" : "pointer", color: GOLD, fontSize: "16px", lineHeight: 1,
+                        opacity: refreshingPlan ? 0.5 : 1,
+                      }}>↻</button>
+                      <div style={{ fontFamily: "'Cormorant', serif", fontSize: "11px", letterSpacing: "0.24em", textTransform: "uppercase", color: "rgba(201,168,76,0.75)", marginBottom: "10px" }}>This Month Target</div>
+                      <div style={{
+                        fontFamily: "'Playfair Display', serif", fontSize: "28px", fontWeight: 600,
+                        background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
+                      }}>
+                        {fmt(planSummary.target)} <span style={{ fontSize: "12px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.6)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
+                      </div>
+                    </div>
+                    <div className="sa-plan-card" style={{
+                      border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px", padding: "22px 22px 18px",
+                      background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
+                    }}>
+                      <div style={{ fontFamily: "'Cormorant', serif", fontSize: "11px", letterSpacing: "0.24em", textTransform: "uppercase", color: "rgba(201,168,76,0.75)", marginBottom: "10px" }}>This Month Needed</div>
+                      <div style={{
+                        fontFamily: "'Playfair Display', serif", fontSize: "28px", fontWeight: 600,
+                        background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
+                      }}>
+                        {fmt(planSummary.monthlyNeeded)} <span style={{ fontSize: "12px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.6)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Monthly Target */}
+                  {planSummary && planSummary.target != null && (
+                    <section className="sa-balance-section" style={{
+                      textAlign: "center", padding: "26px 20px", marginBottom: "22px",
+                      border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
+                      background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
+                      minHeight: "190px", boxSizing: "border-box",
+                      display: "flex", flexDirection: "column", justifyContent: "center",
+                    }}>
+                      <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "8px", lineHeight: 1.3 }}>
+                        Monthly Target
+                        <span style={{ display: "block", fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11.5px", letterSpacing: "normal", textTransform: "none", color: "rgba(201,168,76,0.5)" }}>
+                          {new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })} <span style={{ color: "rgba(201,168,76,0.4)" }}>· {calDaysLeft} day{calDaysLeft === 1 ? "" : "s"} left</span>
+                        </span>
+                      </div>
+                      <div style={{
+                        fontFamily: "'Playfair Display', serif", fontSize: "22px", fontWeight: 600,
+                        background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
+                      }}>
+                        {fmt(Math.round(tradingMonth))} <span style={{ fontSize: "13px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>/</span> {fmt(planSummary.target)} <span style={{ fontSize: "12px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
+                      </div>
+                      <div style={{ margin: "12px auto 0", width: "min(260px, 90%)" }}>
+                        <div style={{ height: "5px", background: "rgba(250,248,243,0.06)", borderRadius: "2px", overflow: "hidden" }}>
+                          <div style={{ height: "100%", width: `${Math.min(100, monthlyPct)}%`, background: `linear-gradient(90deg, ${GOLD}, ${GOLD_LIGHT})`, transition: "width 0.7s ease" }} />
+                        </div>
+                        <div style={{
+                          fontFamily: "'Playfair Display', serif", fontSize: "15px", fontWeight: 600, marginTop: "8px",
+                          background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
+                        }}>
+                          {monthlyPct}%
+                        </div>
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Yearly Target */}
+                  {planSummary && planSummary.yearSurplusTarget != null && (
+                    <section className="sa-balance-section" style={{
+                      textAlign: "center", padding: "26px 20px", marginBottom: "22px",
+                      border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
+                      background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
+                      minHeight: "190px", boxSizing: "border-box",
+                      display: "flex", flexDirection: "column", justifyContent: "center",
+                    }}>
+                      <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "18px", lineHeight: 1.3 }}>
+                        Yearly Target
+                        <span style={{ display: "block", fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11.5px", letterSpacing: "normal", textTransform: "none", color: "rgba(201,168,76,0.5)" }}>
+                          {planSummary.yearRangeLabel}
+                        </span>
+                      </div>
+                      <div className="sa-yearly-split" style={{ display: "flex", justifyContent: "center", gap: "28px", flexWrap: "wrap" }}>
+                        <div style={{ textAlign: "center", flex: "1 1 160px" }}>
+                          <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11px", color: "rgba(201,168,76,0.55)", marginBottom: "6px" }}>
+                            Target to Earn
+                          </div>
+                          <div style={{
+                            fontFamily: "'Playfair Display', serif", fontSize: "18px", fontWeight: 600,
+                            background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
+                          }}>
+                            {fmt(yearInAmt)} <span style={{ fontSize: "11px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>/</span> {fmt(planSummary.yearSurplusTarget)} <span style={{ fontSize: "11px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
+                          </div>
+                          <div style={{
+                            fontFamily: "'Playfair Display', serif", fontSize: "13px", fontWeight: 600, marginTop: "6px",
+                            background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
+                          }}>{yearSurplusPct}%</div>
+                        </div>
+                        <div className="sa-yearly-divider" style={{ width: "1px", background: "rgba(201,168,76,0.2)" }} />
+                        <div style={{ textAlign: "center", flex: "1 1 160px" }}>
+                          <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11px", color: "rgba(201,168,76,0.55)", marginBottom: "6px" }}>
+                            Target Balance
+                          </div>
+                          <div style={{
+                            fontFamily: "'Playfair Display', serif", fontSize: "18px", fontWeight: 600,
+                            background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
+                          }}>
+                            {fmt(balance)} <span style={{ fontSize: "11px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>/</span> {fmt(planSummary.yearEndBalanceTarget)} <span style={{ fontSize: "11px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
+                          </div>
+                          <div style={{
+                            fontFamily: "'Playfair Display', serif", fontSize: "13px", fontWeight: 600, marginTop: "6px",
+                            background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
+                          }}>{yearBalancePct}%</div>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* ═══════════ TRACKING ═══════════ */}
+        {tab === "tracking" && (
+          <div style={{ animation: "saFadeUp 0.45s ease" }}>
+            {journalOpen && (
+              <div style={{ animation: "saFadeUp 0.35s ease" }}>
             {/* Movements — all Money In / Money Out, with date, sort and flow filters */}
             <div style={{ marginTop: "22px" }}>
             {/* Search + Sort */}
@@ -1846,148 +1939,9 @@ export default function App() {
               );
             })}
             </div>
-          </div>
-        )}
-
-        {/* ═══════════ THE PLAN ═══════════ */}
-        {tab === "plan" && (
-          <div style={{ animation: "saFadeUp 0.45s ease" }}>
-
-            {!planSummary ? (
-              <div style={{ textAlign: "center", padding: "60px 20px", fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "16px", color: "rgba(250,248,243,0.3)" }}>
-                No plan published yet — open Special Ashraf Finances in The Process (main app) once to sync this month's target.
               </div>
-            ) : (() => {
-              return (
-                <>
-                  <div className="sa-plan-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", marginBottom: "22px" }}>
-                    <div className="sa-plan-card" style={{
-                      position: "relative",
-                      border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px", padding: "22px 22px 18px",
-                      background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
-                    }}>
-                      <button onClick={refreshFromMainApp} disabled={refreshingPlan} aria-label="Refresh from Main App" style={{
-                        position: "absolute", top: "10px", right: "10px",
-                        background: "none", border: "none", padding: "4px",
-                        cursor: refreshingPlan ? "default" : "pointer", color: GOLD, fontSize: "16px", lineHeight: 1,
-                        opacity: refreshingPlan ? 0.5 : 1,
-                      }}>↻</button>
-                      <div style={{ fontFamily: "'Cormorant', serif", fontSize: "11px", letterSpacing: "0.24em", textTransform: "uppercase", color: "rgba(201,168,76,0.75)", marginBottom: "10px" }}>This Month Target</div>
-                      <div style={{
-                        fontFamily: "'Playfair Display', serif", fontSize: "28px", fontWeight: 600,
-                        background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
-                      }}>
-                        {fmt(planSummary.target)} <span style={{ fontSize: "12px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.6)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
-                      </div>
-                    </div>
-                    <div className="sa-plan-card" style={{
-                      border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px", padding: "22px 22px 18px",
-                      background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
-                    }}>
-                      <div style={{ fontFamily: "'Cormorant', serif", fontSize: "11px", letterSpacing: "0.24em", textTransform: "uppercase", color: "rgba(201,168,76,0.75)", marginBottom: "10px" }}>This Month Needed</div>
-                      <div style={{
-                        fontFamily: "'Playfair Display', serif", fontSize: "28px", fontWeight: 600,
-                        background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
-                      }}>
-                        {fmt(planSummary.monthlyNeeded)} <span style={{ fontSize: "12px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.6)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Monthly Target */}
-                  {planSummary && planSummary.target != null && (
-                    <section className="sa-balance-section" style={{
-                      textAlign: "center", padding: "26px 20px", marginBottom: "22px",
-                      border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
-                      background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
-                      minHeight: "190px", boxSizing: "border-box",
-                      display: "flex", flexDirection: "column", justifyContent: "center",
-                    }}>
-                      <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "8px", lineHeight: 1.3 }}>
-                        Monthly Target
-                        <span style={{ display: "block", fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11.5px", letterSpacing: "normal", textTransform: "none", color: "rgba(201,168,76,0.5)" }}>
-                          {new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })} <span style={{ color: "rgba(201,168,76,0.4)" }}>· {calDaysLeft} day{calDaysLeft === 1 ? "" : "s"} left</span>
-                        </span>
-                      </div>
-                      <div style={{
-                        fontFamily: "'Playfair Display', serif", fontSize: "22px", fontWeight: 600,
-                        background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
-                      }}>
-                        {fmt(Math.round(tradingMonth))} <span style={{ fontSize: "13px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>/</span> {fmt(planSummary.target)} <span style={{ fontSize: "12px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
-                      </div>
-                      <div style={{ margin: "12px auto 0", width: "min(260px, 90%)" }}>
-                        <div style={{ height: "5px", background: "rgba(250,248,243,0.06)", borderRadius: "2px", overflow: "hidden" }}>
-                          <div style={{ height: "100%", width: `${Math.min(100, monthlyPct)}%`, background: `linear-gradient(90deg, ${GOLD}, ${GOLD_LIGHT})`, transition: "width 0.7s ease" }} />
-                        </div>
-                        <div style={{
-                          fontFamily: "'Playfair Display', serif", fontSize: "15px", fontWeight: 600, marginTop: "8px",
-                          background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
-                        }}>
-                          {monthlyPct}%
-                        </div>
-                      </div>
-                    </section>
-                  )}
-
-                  {/* Yearly Target */}
-                  {planSummary && planSummary.yearSurplusTarget != null && (
-                    <section className="sa-balance-section" style={{
-                      textAlign: "center", padding: "26px 20px", marginBottom: "22px",
-                      border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
-                      background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
-                      minHeight: "190px", boxSizing: "border-box",
-                      display: "flex", flexDirection: "column", justifyContent: "center",
-                    }}>
-                      <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "18px", lineHeight: 1.3 }}>
-                        Yearly Target
-                        <span style={{ display: "block", fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11.5px", letterSpacing: "normal", textTransform: "none", color: "rgba(201,168,76,0.5)" }}>
-                          {planSummary.yearRangeLabel}
-                        </span>
-                      </div>
-                      <div className="sa-yearly-split" style={{ display: "flex", justifyContent: "center", gap: "28px", flexWrap: "wrap" }}>
-                        <div style={{ textAlign: "center", flex: "1 1 160px" }}>
-                          <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11px", color: "rgba(201,168,76,0.55)", marginBottom: "6px" }}>
-                            Target to Earn
-                          </div>
-                          <div style={{
-                            fontFamily: "'Playfair Display', serif", fontSize: "18px", fontWeight: 600,
-                            background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
-                          }}>
-                            {fmt(yearInAmt)} <span style={{ fontSize: "11px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>/</span> {fmt(planSummary.yearSurplusTarget)} <span style={{ fontSize: "11px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
-                          </div>
-                          <div style={{
-                            fontFamily: "'Playfair Display', serif", fontSize: "13px", fontWeight: 600, marginTop: "6px",
-                            background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
-                          }}>{yearSurplusPct}%</div>
-                        </div>
-                        <div className="sa-yearly-divider" style={{ width: "1px", background: "rgba(201,168,76,0.2)" }} />
-                        <div style={{ textAlign: "center", flex: "1 1 160px" }}>
-                          <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11px", color: "rgba(201,168,76,0.55)", marginBottom: "6px" }}>
-                            Target Balance
-                          </div>
-                          <div style={{
-                            fontFamily: "'Playfair Display', serif", fontSize: "18px", fontWeight: 600,
-                            background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
-                          }}>
-                            {fmt(balance)} <span style={{ fontSize: "11px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>/</span> {fmt(planSummary.yearEndBalanceTarget)} <span style={{ fontSize: "11px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.55)", WebkitTextFillColor: "initial" }}>{CURRENCY}</span>
-                          </div>
-                          <div style={{
-                            fontFamily: "'Playfair Display', serif", fontSize: "13px", fontWeight: 600, marginTop: "6px",
-                            background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
-                          }}>{yearBalancePct}%</div>
-                        </div>
-                      </div>
-                    </section>
-                  )}
-                </>
-              );
-            })()}
-          </div>
-        )}
-
-        {/* ═══════════ TRACKING ═══════════ */}
-        {tab === "tracking" && (
-          <div style={{ animation: "saFadeUp 0.45s ease" }}>
+            )}
+            {!journalOpen && (<>
 
             {/* Entry — simple, clean, gold. One box at a time, centered:
                 Money In / Money Out → amount → comment → type → recorded → back to the two buttons. */}
@@ -2070,6 +2024,7 @@ export default function App() {
                 );
               })()}
             </section>
+            </>)}
           </div>
         )}
 
