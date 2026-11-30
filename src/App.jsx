@@ -816,6 +816,7 @@ export default function App() {
     try { const r = localStorage.getItem(MONEY_COEFFS_KEY); return r ? JSON.parse(r) : { hours: 2, overall: 1, discipline: 1 }; } catch { return { hours: 2, overall: 1, discipline: 1 }; }
   });
   const [editingCoeffs, setEditingCoeffs] = useState(false);
+  const [moneyPanelOpen, setMoneyPanelOpen] = useState(false);
   const saveMoneyCoeffs = (next) => { setMoneyCoeffs(next); try { localStorage.setItem(MONEY_COEFFS_KEY, JSON.stringify(next)); } catch { } cloudSave(MONEY_COEFFS_KEY, next); };
   useEffect(() => { cloudLoad(MONEY_COEFFS_KEY).then((r) => { if (r && typeof r === "object") { setMoneyCoeffs(r); try { localStorage.setItem(MONEY_COEFFS_KEY, JSON.stringify(r)); } catch { } } }); }, []);
   const pullTradingHours = () => Promise.all([
@@ -1280,6 +1281,40 @@ export default function App() {
         {tab === "dashboard" && (
           <div className="sa-dash" style={{ animation: "saFadeUp 0.45s ease" }}>
 
+            {moneyPanelOpen && moneyScore.pct != null && (
+              <div onClick={() => { setMoneyPanelOpen(false); setEditingCoeffs(false); }}
+                style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }}>
+                <div onClick={(e) => e.stopPropagation()}
+                  style={{ width: "min(420px, 100%)", background: "#140C08", border: "1px solid rgba(201,168,76,0.35)", padding: "18px 16px 16px", textAlign: "center", boxShadow: "0 18px 50px rgba(0,0,0,0.6)" }}>
+                  <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)" }}>Money Score</div>
+                  <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "30px", fontWeight: 700, color: scoreColor(moneyScore.pct), lineHeight: 1.2, marginBottom: "14px" }}>{moneyScore.pct}%</div>
+                  <div style={{ display: "grid", gridTemplateColumns: `repeat(${moneyScore.parts.length}, minmax(0, 1fr))`, gap: "10px" }}>
+                    {moneyScore.parts.map((p) => (
+                      <div key={p.key} style={{ textAlign: "center" }}>
+                        <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "12px", color: "rgba(201,168,76,0.65)", marginBottom: "4px", lineHeight: 1.3 }}>
+                          {p.label}
+                          <span style={{ display: "block", fontSize: "9.5px", color: "rgba(201,168,76,0.45)" }}>{p.sub}</span>
+                        </div>
+                        <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "18px", fontWeight: 600, color: scoreColor(p.pct) }}>{p.pct == null ? "—" : `${p.pct}%`}</div>
+                        <div style={{ marginTop: "4px", fontFamily: "'Playfair Display', serif", fontSize: "11px", color: "rgba(201,168,76,0.6)" }}>
+                          {editingCoeffs
+                            ? <input type="number" min="0" step="0.5" value={moneyCoeffs[p.key] ?? 0} onChange={(e) => saveMoneyCoeffs({ ...moneyCoeffs, [p.key]: Math.max(0, Number(e.target.value) || 0) })}
+                                style={{ width: "54px", textAlign: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(201,168,76,0.3)", color: "#F5D98B", fontFamily: "'Playfair Display', serif", fontSize: "11px", padding: "3px", outline: "none" }} />
+                            : `×${moneyCoeffs[p.key] ?? 0}`}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "center", gap: "10px", marginTop: "16px" }}>
+                    <button onClick={() => setEditingCoeffs((v) => !v)}
+                      style={{ background: "none", border: "1px solid rgba(201,168,76,0.3)", color: "rgba(201,168,76,0.8)", padding: "5px 12px", cursor: "pointer", fontFamily: "'Cormorant', serif", fontSize: "10px", letterSpacing: "0.16em", textTransform: "uppercase" }}>{editingCoeffs ? "Done" : "Coefficients"}</button>
+                    <button onClick={() => { setMoneyPanelOpen(false); setEditingCoeffs(false); }}
+                      style={{ background: "none", border: "1px solid rgba(201,168,76,0.3)", color: "rgba(201,168,76,0.8)", padding: "5px 12px", cursor: "pointer", fontFamily: "'Cormorant', serif", fontSize: "10px", letterSpacing: "0.16em", textTransform: "uppercase" }}>Close</button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* One screen: Balance | Money Score · Target | Daily | Sadaqah · Spending | Trading Hours */}
             <div className="sa-dash-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "12px", marginBottom: "12px", alignItems: "stretch" }}>
             {/* Actual balance */}
@@ -1303,28 +1338,13 @@ export default function App() {
                 textAlign: "center", padding: "16px 14px", marginBottom: 0,
                 border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
                 background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)", boxSizing: "border-box",
+                display: "flex", flexDirection: "column", justifyContent: "center",
               }}>
-                <div onClick={() => setEditingCoeffs((v) => !v)} style={{ cursor: "pointer", fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "10px" }} title="Tap to set the coefficients">
+                <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "10px" }}>
                   Money Score
                 </div>
-                <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "36px", fontWeight: 700, color: scoreColor(moneyScore.pct), lineHeight: 1.1 }}>{moneyScore.pct}%</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(96px, 1fr))", gap: "10px", marginTop: "12px" }}>
-                  {moneyScore.parts.map((p) => (
-                    <div key={p.key} style={{ textAlign: "center" }}>
-                      <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11px", color: "rgba(201,168,76,0.55)", marginBottom: "6px", lineHeight: 1.3 }}>
-                        {p.label}
-                        <span style={{ display: "block", fontSize: "9px", color: "rgba(201,168,76,0.4)" }}>{p.sub}</span>
-                      </div>
-                      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "16px", fontWeight: 600, color: scoreColor(p.pct) }}>{p.pct == null ? "—" : `${p.pct}%`}</div>
-                      <div style={{ marginTop: "4px", fontFamily: "'Playfair Display', serif", fontSize: "11px", color: "rgba(201,168,76,0.6)" }}>
-                        {editingCoeffs
-                          ? <input type="number" min="0" step="0.5" value={moneyCoeffs[p.key] ?? 0} onChange={(e) => saveMoneyCoeffs({ ...moneyCoeffs, [p.key]: Math.max(0, Number(e.target.value) || 0) })}
-                              style={{ width: "54px", textAlign: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(201,168,76,0.3)", color: "#F5D98B", fontFamily: "'Playfair Display', serif", fontSize: "11px", padding: "3px", outline: "none" }} />
-                          : `×${moneyCoeffs[p.key] ?? 0}`}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <div onClick={() => setMoneyPanelOpen(true)} title="See the parts"
+                  style={{ cursor: "pointer", fontFamily: "'Playfair Display', serif", fontSize: "clamp(40px, 7vw, 56px)", fontWeight: 700, color: scoreColor(moneyScore.pct), lineHeight: 1.1 }}>{moneyScore.pct}%</div>
               </section>
             )}
 
@@ -1493,7 +1513,7 @@ export default function App() {
               <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "12px" }}>
                 Spending
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(96px, 1fr))", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "12px" }}>
                 {spendRows.map((r) => {
                   if (!r.data) return null;
                   const { out, allowance, diff } = r.data;
@@ -1544,7 +1564,7 @@ export default function App() {
                 <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "12px" }}>
                   Trading Hours
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(80px, 1fr))", gap: "12px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "12px" }}>
                   {hoursData.rows.map((r) => {
                     if (r.target == null) return null;
                     const reached = r.done >= r.target - 0.05;
