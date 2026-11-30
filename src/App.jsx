@@ -486,6 +486,15 @@ function GlobalStyle({ bg }) {
       input[type="number"] { -moz-appearance: textfield; }
       input[type="number"]::-webkit-inner-spin-button,
       input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+      @keyframes saIceIn { 0% { opacity: 0; transform: scale(0.9) translateY(10px); filter: blur(7px) brightness(2.2); } 55% { opacity: 1; filter: blur(0) brightness(1.35); } 100% { opacity: 1; transform: scale(1) translateY(0); filter: none; } }
+      @keyframes saIceOut { 0% { opacity: 1; transform: scale(1); filter: none; } 100% { opacity: 0; transform: scale(1.07) translateY(-12px); filter: blur(9px) brightness(2.4); } }
+      @keyframes saGlint { 0% { transform: translateX(-130%) skewX(-22deg); } 55%, 100% { transform: translateX(330%) skewX(-22deg); } }
+      @keyframes saIceBorder { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
+      @keyframes saTwinkle { 0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(90deg); } }
+      @keyframes saBurst { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.2); } }
+      @keyframes saDiamondIn { 0% { opacity: 0; transform: scale(0) rotate(-135deg); } 60% { opacity: 1; transform: scale(1.18) rotate(45deg); } 80% { transform: scale(0.95) rotate(45deg); } 100% { opacity: 1; transform: scale(1) rotate(45deg); } }
+      @keyframes saIceText { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+      @keyframes saHalo { 0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.3); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(2.6); } }
       @keyframes saStepIn { from { opacity: 0; transform: translateX(28px) scale(0.985); filter: blur(2px); } to { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); } }
       @keyframes saStepOut { from { opacity: 1; transform: translateX(0) scale(1); } to { opacity: 0; transform: translateX(-28px) scale(0.985); filter: blur(2px); } }
       @keyframes saRecorded { 0% { opacity: 0; transform: scale(0.6); } 45% { opacity: 1; transform: scale(1.08); } 70% { transform: scale(0.98); } 100% { opacity: 1; transform: scale(1); } }
@@ -580,58 +589,6 @@ function LuxuryBg({ bg }) {
   );
 }
 
-/* ─── Diamond checkbox-style toggle (in / out) ─── */
-function FlowToggle({ value, onChange }) {
-  const ICE = "#8FD0EE";
-  const ICE_LIGHT = "#E4F8FF";
-  const ICE_DEEP = "#3E7CA3";
-  return (
-    <div style={{ display: "flex", gap: "10px" }}>
-      {[
-        { id: "in", label: "Money In" },
-        { id: "out", label: "Money Out" },
-      ].map((opt) => {
-        const active = value === opt.id;
-        const color = opt.id === "in" ? GOLD : ICE;
-        return (
-          <button key={opt.id} onClick={() => onChange(opt.id)} style={{
-            flex: 1, padding: "13px 10px", cursor: "pointer",
-            background: active ? (opt.id === "in" ? "rgba(201,168,76,0.12)" : "rgba(143,208,238,0.10)") : "transparent",
-            border: `1px solid ${active ? (opt.id === "in" ? "rgba(201,168,76,0.6)" : "rgba(143,208,238,0.55)") : "rgba(201,168,76,0.15)"}`,
-            borderRadius: "1px", display: "flex", alignItems: "center", justifyContent: "center", gap: "9px",
-            boxShadow: active && opt.id === "out" ? "0 0 14px rgba(143,208,238,0.35), inset 0 0 10px rgba(143,208,238,0.08)" : "none",
-            transition: "all 0.25s ease",
-          }}>
-            <span style={{
-              width: "8px", height: "8px", display: "inline-block",
-              border: `1.5px solid ${active ? color : "rgba(201,168,76,0.3)"}`,
-              background: active ? color : "transparent",
-              boxShadow: active && opt.id === "out" ? "0 0 7px rgba(143,208,238,0.9)" : "none",
-              transform: "rotate(45deg)",
-              animation: active ? "saDiamond 0.3s ease" : "none",
-              transition: "all 0.25s ease",
-            }} />
-            <span style={{
-              fontFamily: "'Cormorant', serif", fontSize: "15px", fontWeight: 600,
-              letterSpacing: "0.14em", textTransform: "uppercase",
-              ...(active
-                ? (opt.id === "in"
-                    ? { color: GOLD_LIGHT }
-                    : {
-                        background: `linear-gradient(160deg, ${ICE_LIGHT} 0%, ${ICE} 45%, ${ICE_DEEP} 100%)`,
-                        WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
-                        filter: "drop-shadow(0 0 5px rgba(143,208,238,0.5))",
-                      })
-                : { color: "rgba(250,248,243,0.4)" }),
-            }}>{opt.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ─── Period indicator chip ─── */
 function PeriodChip({ label, net, inAmt, outAmt }) {
   const pos = net > 0, neg = net < 0;
   return (
@@ -1088,13 +1045,22 @@ export default function App() {
   const fmtH = (v) => { const r = Math.round((Number(v) || 0) * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 
   /* ─── Tracking form state ─── */
-  const [amount, setAmount] = useState("");
-  const [comment, setComment] = useState("");
-  const [flow, setFlow] = useState("in");
-  const [incomeType, setIncomeType] = useState("");
+  // The entry in progress survives tab switches and reloads (this device only).
+  const TX_DRAFT_KEY = "sa_tx_draft";
+  const txDraft0 = (() => { try { return JSON.parse(localStorage.getItem(TX_DRAFT_KEY) || "null") || {}; } catch { return {}; } })();
+  const [amount, setAmount] = useState(txDraft0.amount || "");
+  const [comment, setComment] = useState(txDraft0.comment || "");
+  const [flow, setFlow] = useState(txDraft0.flow === "out" ? "out" : "in");
+  const [incomeType, setIncomeType] = useState(txDraft0.incomeType || "");
   const [txTypeAttempted, setTxTypeAttempted] = useState(false); // shows the required-cue only after a failed submit, not on first load
   // Guided entry: Money In / Out → amount → comment → type → recorded. null = only the two buttons.
-  const [txStep, setTxStep] = useState(null); // null | "amount" | "comment" | "type"
+  const [txStep, setTxStep] = useState(["amount", "comment", "type"].includes(txDraft0.step) ? txDraft0.step : null); // null | "amount" | "comment" | "type"
+  useEffect(() => {
+    try {
+      if (txStep) localStorage.setItem(TX_DRAFT_KEY, JSON.stringify({ step: txStep, flow, amount, comment, incomeType }));
+      else localStorage.removeItem(TX_DRAFT_KEY);
+    } catch { }
+  }, [txStep, flow, amount, comment, incomeType]);
   const [txFlash, setTxFlash] = useState(null); // last recorded {type, amount}, shown briefly
   const [txShake, setTxShake] = useState(false); // a required box left empty
   const [txLeaving, setTxLeaving] = useState(false); // the current step is sliding out
@@ -1161,6 +1127,7 @@ export default function App() {
     setTxFlash({ type: tx.type, amount: tx.amount, comment: tx.comment, incomeType: tx.incomeType });
     setTimeout(() => { setTxLeaving(true); setTimeout(() => { setTxFlash(null); setTxLeaving(false); }, TX_STEP_MS); }, 1300);
   };
+  const txBack = () => txGo(() => setTxStep((st) => (st === "type" ? "comment" : st === "comment" ? "amount" : null)));
   const txNext = () => {
     const nope = () => { setTxShake(true); setTimeout(() => setTxShake(false), 420); };
     if (txStep === "amount") { const v = parseFloat(amount); if (!v || v <= 0) return nope(); txGo(() => setTxStep("comment")); return; }
@@ -2002,78 +1969,133 @@ export default function App() {
         {tab === "tracking" && (
           <div style={{ animation: "saFadeUp 0.45s ease" }}>
 
-            {/* Entry — one view at a time, each sliding in as the last slides out:
+            {/* Entry — iced out, one box at a time, centered on the page:
                 Money In / Money Out → amount → comment → type → recorded → back to the two buttons. */}
-            <section style={{ marginBottom: "22px", minHeight: "120px", overflow: "hidden", padding: "4px 2px" }}>
+            <section style={{ minHeight: "calc(100vh - 300px)", display: "flex", flexDirection: "column", justifyContent: "center", padding: "10px 2px" }}>
               {(() => {
-                const anim = txLeaving ? `saStepOut ${TX_STEP_MS}ms ease forwards` : `saStepIn ${TX_STEP_MS + 80}ms cubic-bezier(.2,.8,.2,1)`;
+                const ICE = "#BFEFFF", ICE_W = "#F4FDFF";
+                const tone = flow === "in" ? { a: "#F5D98B", b: "#C9A84C" } : { a: "#8FD0EE", b: "#3E7CA3" };
+                const anim = txLeaving ? `saIceOut ${TX_STEP_MS}ms ease forwards` : `saIceIn ${TX_STEP_MS + 180}ms cubic-bezier(.2,.8,.2,1)`;
+                const sparkles = (n, spread) => Array.from({ length: n }, (_, k) => {
+                  const a = (k / n) * Math.PI * 2 + k * 0.7, r = spread * (0.75 + ((k * 37) % 25) / 100);
+                  return (
+                    <span key={k} style={{
+                      position: "absolute", left: `calc(50% + ${Math.cos(a) * r}%)`, top: `calc(50% + ${Math.sin(a) * r * 1.6}%)`,
+                      color: k % 3 ? ICE_W : tone.a, fontSize: `${8 + (k % 3) * 3}px`, pointerEvents: "none",
+                      textShadow: `0 0 6px ${ICE}, 0 0 12px ${ICE}`,
+                      animation: `saTwinkle ${1.6 + (k % 4) * 0.35}s ease-in-out ${(k * 0.27) % 1.8}s infinite`,
+                    }}>✦</span>
+                  );
+                });
+                const glint = (delay) => (
+                  <span style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: 1 }}>
+                    <span style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: "linear-gradient(90deg, transparent, rgba(244,253,255,0.35), transparent)", animation: `saGlint 3.2s ease-in-out ${delay}s infinite` }} />
+                  </span>
+                );
                 if (txFlash) return (
-                  <div key="recorded" style={{ textAlign: "center", padding: "18px 0", animation: txLeaving ? anim : undefined }}>
-                    <div style={{ width: "46px", height: "46px", margin: "0 auto 10px", borderRadius: "50%", border: "1.5px solid #3CB371", display: "flex", alignItems: "center", justifyContent: "center", color: "#3CB371", fontSize: "22px", animation: "saRecorded 0.55s ease" }}>✓</div>
-                    <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "20px", fontWeight: 600, color: txFlash.type === "in" ? GOLD_LIGHT : CREAM, animation: "saFadeUp 0.4s ease" }}>
-                      {txFlash.type === "in" ? "+" : "−"}{fmt(txFlash.amount)} <span style={{ fontSize: "12px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.6)" }}>{CURRENCY}</span>
+                  <div key="recorded" style={{ position: "relative", textAlign: "center", padding: "26px 0", animation: txLeaving ? anim : undefined }}>
+                    <div style={{ position: "relative", width: "120px", height: "120px", margin: "0 auto" }}>
+                      <span style={{ position: "absolute", left: "50%", top: "50%", width: "70px", height: "70px", borderRadius: "50%", border: `2px solid ${ICE}`, animation: "saHalo 0.9s ease-out forwards" }} />
+                      {Array.from({ length: 16 }, (_, k) => {
+                        const a = (k / 16) * Math.PI * 2, d = 58 + (k % 3) * 12;
+                        return <span key={k} style={{ position: "absolute", left: "50%", top: "50%", color: k % 2 ? ICE_W : tone.a, fontSize: k % 2 ? "9px" : "12px", textShadow: `0 0 8px ${ICE}`, "--dx": `${Math.cos(a) * d}px`, "--dy": `${Math.sin(a) * d}px`, animation: `saBurst 0.9s cubic-bezier(.15,.7,.3,1) ${0.12 + (k % 4) * 0.03}s both` }}>✦</span>;
+                      })}
+                      <span style={{
+                        position: "absolute", left: "34px", top: "34px", width: "52px", height: "52px", overflow: "hidden",
+                        background: `linear-gradient(135deg, ${ICE_W} 0%, ${ICE} 30%, ${tone.a} 55%, ${ICE_W} 75%, ${tone.b} 100%)`,
+                        boxShadow: "0 0 22px rgba(191,239,255,0.7), 0 0 44px rgba(191,239,255,0.35), inset 0 0 10px rgba(255,255,255,0.8)",
+                        animation: "saDiamondIn 0.7s cubic-bezier(.2,.9,.25,1) both",
+                      }}>{glint(0.5)}</span>
                     </div>
-                    <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "13px", color: "rgba(250,248,243,0.5)", marginTop: "4px", animation: "saFadeUp 0.5s ease" }}>{txFlash.comment} · {txFlash.incomeType}</div>
+                    <div style={{
+                      fontFamily: "'Playfair Display', serif", fontSize: "28px", fontWeight: 700, marginTop: "4px",
+                      background: `linear-gradient(100deg, ${tone.b} 0%, ${tone.a} 35%, ${ICE_W} 50%, ${tone.a} 65%, ${tone.b} 100%)`, backgroundSize: "200% 100%",
+                      WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
+                      animation: "saFadeUp 0.45s ease 0.2s both, saIceText 2.2s linear 0.2s infinite",
+                    }}>{txFlash.type === "in" ? "+" : "−"}{fmt(txFlash.amount)} {CURRENCY}</div>
+                    <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "14px", color: "rgba(244,253,255,0.6)", marginTop: "6px", animation: "saFadeUp 0.5s ease 0.35s both" }}>{txFlash.comment} · {txFlash.incomeType}</div>
                   </div>
                 );
                 if (!txStep) return (
-                  <div key="flows" style={{ animation: anim }}>
-                    <FlowToggle value={null} onChange={(v) => txGo(() => {
-                      setFlow(v); setAmount(""); setComment(""); setIncomeType(""); setTxTypeAttempted(false); setAddingNewType(false);
-                      setTxStep("amount");
-                    })} />
+                  <div key="flows" style={{ position: "relative", animation: anim }}>
+                    <div style={{ display: "flex", gap: "12px" }}>
+                      {[["in", "Money In", "#F5D98B", "#C9A84C"], ["out", "Money Out", "#8FD0EE", "#3E7CA3"]].map(([id, label, c1, c2], idx) => (
+                        <button key={id} onClick={() => txGo(() => {
+                          setFlow(id); setAmount(""); setComment(""); setIncomeType(""); setTxTypeAttempted(false); setAddingNewType(false);
+                          setTxStep("amount");
+                        })} style={{
+                          position: "relative", flex: 1, padding: "1px", cursor: "pointer", border: "none", borderRadius: "2px",
+                          background: `linear-gradient(90deg, ${c2}, ${c1}, ${ICE_W}, ${c1}, ${c2}, ${c1}, ${ICE_W}, ${c2})`, backgroundSize: "300% 100%",
+                          animation: `saIceBorder ${6 + idx}s linear infinite`,
+                          boxShadow: `0 0 18px ${id === "in" ? "rgba(201,168,76,0.18)" : "rgba(143,208,238,0.2)"}`,
+                        }}>
+                          <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", padding: "20px 10px", background: "#120B08", borderRadius: "1px", overflow: "hidden" }}>
+                            {glint(idx * 1.4)}
+                            <span style={{ width: "9px", height: "9px", transform: "rotate(45deg)", background: `linear-gradient(135deg, ${ICE_W}, ${c1})`, boxShadow: `0 0 8px ${c1}` }} />
+                            <span style={{
+                              fontFamily: "'Cormorant', serif", fontSize: "16px", fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase",
+                              background: `linear-gradient(100deg, ${c2} 0%, ${c1} 35%, ${ICE_W} 50%, ${c1} 65%, ${c2} 100%)`, backgroundSize: "200% 100%",
+                              WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text",
+                              animation: `saIceText ${3 + idx * 0.4}s linear infinite`,
+                            }}>{label}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 );
-                const box = {
-                  width: "100%", boxSizing: "border-box", padding: "15px 56px 15px 16px", background: "rgba(250,248,243,0.03)",
-                  border: `1px solid ${txShake ? "#C0392B" : flow === "in" ? "rgba(201,168,76,0.4)" : "rgba(143,208,238,0.4)"}`, borderRadius: "1px", outline: "none",
-                  transition: "border-color 0.2s",
+                const field = {
+                  width: "100%", boxSizing: "border-box", padding: "17px 58px", background: "#120B08", textAlign: "center",
+                  border: "none", borderRadius: "1px", outline: "none", display: "block", position: "relative",
                 };
                 const last = txStep === "type";
                 const key = (e) => { if (e.key === "Enter") { e.preventDefault(); txNext(); } if (e.key === "Escape") txGo(() => setTxStep(null)); };
-                const stepNo = txStep === "amount" ? 1 : txStep === "comment" ? 2 : 3;
+                const sideBtn = (side, onClick, title, label, hot) => (
+                  <button onClick={onClick} title={title} style={{
+                    position: "absolute", [side]: "7px", top: "50%", transform: "translateY(-50%)", zIndex: 2,
+                    width: "40px", height: "38px", cursor: "pointer", borderRadius: "1px",
+                    background: hot ? `linear-gradient(135deg, rgba(244,253,255,0.18), ${tone.a}33)` : "transparent",
+                    border: hot ? `1px solid ${ICE}99` : "1px solid transparent",
+                    boxShadow: hot ? `0 0 12px ${ICE}55` : "none",
+                    color: hot ? ICE_W : "rgba(244,253,255,0.45)", fontSize: hot ? "16px" : "20px", lineHeight: 1,
+                  }}>{label}</button>
+                );
                 return (
-                  <div key={txStep} style={{ animation: anim }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                      <button onClick={() => txGo(() => setTxStep(null))} title="Cancel"
-                        style={{ background: "none", border: "none", cursor: "pointer", padding: 0, fontFamily: "'Cormorant', serif", fontSize: "11px", letterSpacing: "0.22em", textTransform: "uppercase", color: flow === "in" ? "rgba(201,168,76,0.75)" : "rgba(143,208,238,0.8)" }}>
-                        ‹ {flow === "in" ? "Money In" : "Money Out"}
-                      </button>
-                      <div style={{ display: "flex", gap: "5px" }}>
-                        {[1, 2, 3].map((n) => <span key={n} style={{ width: n === stepNo ? "16px" : "6px", height: "3px", borderRadius: "2px", background: n <= stepNo ? GOLD : "rgba(201,168,76,0.2)", transition: "all 0.3s ease" }} />)}
+                  <div key={txStep} style={{ position: "relative", animation: anim }}>
+                    {sparkles(10, 52)}
+                    <div style={{
+                      position: "relative", padding: "1.5px", borderRadius: "2px",
+                      background: txShake ? "#C0392B" : `linear-gradient(90deg, ${tone.b}, ${tone.a}, ${ICE_W}, ${ICE}, ${tone.a}, ${tone.b}, ${ICE_W}, ${tone.b})`, backgroundSize: "300% 100%",
+                      animation: txShake ? "saShakeX 0.4s ease" : "saIceBorder 5s linear infinite",
+                      boxShadow: `0 0 26px ${flow === "in" ? "rgba(245,217,139,0.18)" : "rgba(143,208,238,0.22)"}, 0 0 60px rgba(191,239,255,0.08)`,
+                    }}>
+                      <div style={{ position: "relative", overflow: "hidden" }}>
+                        {glint(0.3)}
+                        {txStep === "amount" && (
+                          <input autoFocus type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={key}
+                            placeholder={CURRENCY} style={{ ...field, fontFamily: "'Playfair Display', serif", fontSize: "24px", fontWeight: 600, color: tone.a }} />
+                        )}
+                        {txStep === "comment" && (
+                          <input autoFocus value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={key}
+                            placeholder="Comment" style={{ ...field, fontFamily: "'Cormorant', serif", fontSize: "19px", color: ICE_W }} />
+                        )}
+                        {txStep === "type" && (addingNewType ? (
+                          <input autoFocus value={newTypeDraft} onChange={(e) => setNewTypeDraft(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === "Enter") commitNewType(); if (e.key === "Escape") { setAddingNewType(false); setNewTypeDraft(""); } }}
+                            onBlur={commitNewType} placeholder="New type name…"
+                            style={{ ...field, fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "18px", color: ICE_W }} />
+                        ) : (
+                          <select autoFocus value={incomeType} onKeyDown={key}
+                            onChange={(e) => { if (e.target.value === "__add_new__") { setAddingNewType(true); return; } setIncomeType(e.target.value); }}
+                            style={{ ...field, textAlignLast: "center", fontFamily: "'Cormorant', serif", fontStyle: incomeType ? "normal" : "italic", fontSize: "18px", color: incomeType ? ICE_W : "rgba(244,253,255,0.45)", appearance: "none", cursor: "pointer" }}>
+                            <option value="" style={{ background: INK, fontStyle: "italic" }}>Type</option>
+                            {txTypes.map((t) => <option key={t} value={t} style={{ background: INK, fontStyle: "normal" }}>{t}</option>)}
+                            <option value="__add_new__" style={{ background: INK, fontStyle: "italic", color: GOLD }}>+ Add new type…</option>
+                          </select>
+                        ))}
+                        {sideBtn("left", txBack, "Back", "‹", false)}
+                        {!(last && addingNewType) && sideBtn("right", txNext, last ? "Record" : "Next", last ? "◆" : "→", true)}
                       </div>
-                    </div>
-                    <div style={{ position: "relative", animation: txShake ? "saShakeX 0.4s ease" : undefined }}>
-                      {txStep === "amount" && (
-                        <input autoFocus type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={key}
-                          placeholder={CURRENCY} style={{ ...box, fontFamily: "'Playfair Display', serif", fontSize: "20px", color: GOLD_LIGHT }} />
-                      )}
-                      {txStep === "comment" && (
-                        <input autoFocus value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={key}
-                          placeholder="Comment" style={{ ...box, fontFamily: "'Cormorant', serif", fontSize: "17px", color: CREAM }} />
-                      )}
-                      {txStep === "type" && (addingNewType ? (
-                        <input autoFocus value={newTypeDraft} onChange={(e) => setNewTypeDraft(e.target.value)}
-                          onKeyDown={(e) => { if (e.key === "Enter") commitNewType(); if (e.key === "Escape") { setAddingNewType(false); setNewTypeDraft(""); } }}
-                          onBlur={commitNewType} placeholder="New type name…"
-                          style={{ ...box, fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "16px", color: CREAM }} />
-                      ) : (
-                        <select autoFocus value={incomeType} onKeyDown={key}
-                          onChange={(e) => { if (e.target.value === "__add_new__") { setAddingNewType(true); return; } setIncomeType(e.target.value); }}
-                          style={{ ...box, fontFamily: "'Cormorant', serif", fontStyle: incomeType ? "normal" : "italic", fontSize: "16px", color: incomeType ? CREAM : "rgba(250,248,243,0.45)", appearance: "none", cursor: "pointer" }}>
-                          <option value="" style={{ background: INK, fontStyle: "italic" }}>Type</option>
-                          {txTypes.map((t) => <option key={t} value={t} style={{ background: INK, fontStyle: "normal" }}>{t}</option>)}
-                          <option value="__add_new__" style={{ background: INK, fontStyle: "italic", color: GOLD }}>+ Add new type…</option>
-                        </select>
-                      ))}
-                      {!(last && addingNewType) && (
-                        <button onClick={txNext} title={last ? "Record" : "Next"} style={{
-                          position: "absolute", right: "6px", top: "50%", transform: "translateY(-50%)",
-                          width: "40px", height: "36px", cursor: "pointer",
-                          background: last ? "rgba(60,179,113,0.14)" : "rgba(201,168,76,0.14)", border: `1px solid ${last ? "rgba(60,179,113,0.5)" : "rgba(201,168,76,0.45)"}`, borderRadius: "1px",
-                          color: last ? "#3CB371" : GOLD_LIGHT, fontSize: "15px", lineHeight: 1,
-                        }}>{last ? "✓" : "→"}</button>
-                      )}
                     </div>
                   </div>
                 );
