@@ -482,7 +482,7 @@ function GlobalStyle({ bg }) {
       input, textarea, button { font-family: inherit; outline: none; -webkit-tap-highlight-color: transparent; }
       * { -webkit-tap-highlight-color: transparent; }
       input::placeholder, textarea::placeholder { color: rgba(250,248,243,0.25); font-style: italic; }
-      .sa-lux-input::placeholder { color: rgba(227,199,126,0.38); text-shadow: none; }
+      .sa-lux-input::placeholder { color: rgba(221,182,78,0.38); text-shadow: none; }
       .sa-lux-input::-webkit-outer-spin-button, .sa-lux-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
       .sa-lux-input[type=number] { -moz-appearance: textfield; }
       body, .sa-container { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -1994,7 +1994,7 @@ export default function App() {
                 const line = txShake ? "#C0392B" : "rgba(201,168,76,0.45)";
                 if (txFlash) return (
                   <div key="recorded" style={{ textAlign: "center", padding: "20px 0", animation: txLeaving ? anim : "saFadeUp 0.35s ease" }}>
-                    <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "30px", fontWeight: 600, color: "#E3C77E", textShadow: "0 0 18px rgba(212,175,55,0.22)" }}>
+                    <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "30px", fontWeight: 600, color: "#DDB64E", textShadow: "0 0 18px rgba(212,175,55,0.22)" }}>
                       ✓ {txFlash.type === "in" ? "+" : "−"}{fmt(txFlash.amount)} <span style={{ fontSize: "13px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.6)" }}>{CURRENCY}</span>
                     </div>
                     <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "14px", color: "rgba(201,168,76,0.55)", marginTop: "6px" }}>{txFlash.comment} · {txFlash.incomeType}</div>
@@ -2015,9 +2015,9 @@ export default function App() {
                   </div>
                 );
                 // Champagne gold — softer, more luxurious than the UI gold.
-                const LUX = "#E3C77E";
+                const LUX = "#DDB64E";
                 const field = {
-                  width: "100%", boxSizing: "border-box", padding: "6px 10px", background: "transparent", textAlign: "center",
+                  width: "100%", boxSizing: "border-box", padding: "6px 10px 0", background: "transparent", textAlign: "center",
                   border: "none", outline: "none", display: "block", color: LUX, caretColor: "transparent",
                   textShadow: "0 0 18px rgba(212,175,55,0.22)",
                 };
@@ -2040,14 +2040,21 @@ export default function App() {
                     ) : (
                       <select autoFocus value={incomeType} onKeyDown={key}
                         onChange={(e) => { if (e.target.value === "__add_new__") { setAddingNewType(true); return; } setIncomeType(e.target.value); }}
-                        style={{ ...field, textAlignLast: "center", fontFamily: "'Cormorant', serif", fontStyle: incomeType ? "normal" : "italic", fontSize: "24px", color: incomeType ? LUX : "rgba(227,199,126,0.45)", appearance: "none", WebkitAppearance: "none", cursor: "pointer" }}>
+                        style={{ ...field, textAlignLast: "center", fontFamily: "'Cormorant', serif", fontStyle: incomeType ? "normal" : "italic", fontSize: "24px", color: incomeType ? LUX : "rgba(221,182,78,0.45)", appearance: "none", WebkitAppearance: "none", cursor: "pointer" }}>
                         <option value="" style={{ background: INK }}></option>
                         {txTypes.map((t) => <option key={t} value={t} style={{ background: INK, fontStyle: "normal" }}>{t}</option>)}
                         <option value="__add_new__" style={{ background: INK, fontStyle: "italic", color: GOLD }}>+ Add new type…</option>
                       </select>
                     ))}
-                    {/* where to tap — a faded gold line just under the text */}
-                    <div style={{ height: "1px", width: "46%", margin: "2px auto 0", pointerEvents: "none", background: `linear-gradient(90deg, transparent, ${txShake ? "#C0392B" : "rgba(227,199,126,0.6)"}, transparent)` }} />
+                    {/* where to tap — a faded gold line hugging the text, as wide as what's written */}
+                    {(() => {
+                      const shown = txStep === "amount" ? amount : txStep === "comment" ? comment : (addingNewType ? newTypeDraft : incomeType);
+                      const font = txStep === "amount" ? "600 40px 'Playfair Display', serif" : "24px 'Cormorant', serif";
+                      let w = 0;
+                      try { const c = (window.__saMeasure ||= document.createElement("canvas").getContext("2d")); c.font = font; w = c.measureText(shown || "").width; } catch { }
+                      const width = Math.min(Math.max(w + 70, 160), 560);
+                      return <div style={{ height: "1.5px", width: `${width}px`, maxWidth: "90%", margin: "1px auto 0", pointerEvents: "none", transition: "width 0.2s ease", background: `linear-gradient(90deg, transparent, ${txShake ? "#C0392B" : "rgba(221,182,78,0.85)"}, transparent)` }} />;
+                    })()}
                   </div>
                 );
               })()}
