@@ -2046,6 +2046,8 @@ export default function App() {
                         <option value="__add_new__" style={{ background: INK, fontStyle: "italic", color: GOLD }}>+ Add new type…</option>
                       </select>
                     ))}
+                    {/* where to tap — a faded gold line just under the text */}
+                    <div style={{ height: "1px", width: "46%", margin: "2px auto 0", pointerEvents: "none", background: `linear-gradient(90deg, transparent, ${txShake ? "#C0392B" : "rgba(227,199,126,0.6)"}, transparent)` }} />
                   </div>
                 );
               })()}
