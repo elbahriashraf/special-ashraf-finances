@@ -524,6 +524,9 @@ function GlobalStyle({ bg }) {
           z-index: 50 !important;
         }
         .sa-balance-section { padding: 26px 16px 22px !important; margin-bottom: 16px !important; }
+        .sa-dash .sa-balance-section { padding: 14px 10px !important; margin-bottom: 0 !important; }
+        .sa-dash-grid { gap: 10px !important; margin-bottom: 10px !important; }
+        .sa-dash-tiles { grid-template-columns: 1fr 1fr !important; }
         .sa-split-grid { gap: 10px !important; margin-bottom: 16px !important; }
         .sa-split-card { padding: 18px 18px 16px !important; }
         .sa-period-grid { gap: 10px !important; margin-bottom: 18px !important; }
@@ -1275,33 +1278,68 @@ export default function App() {
 
         {/* ═══════════ DASHBOARD ═══════════ */}
         {tab === "dashboard" && (
-          <div style={{ animation: "saFadeUp 0.45s ease" }}>
+          <div className="sa-dash" style={{ animation: "saFadeUp 0.45s ease" }}>
 
+            {/* One screen: Balance | Money Score · Target | Daily | Sadaqah · Spending | Trading Hours */}
+            <div className="sa-dash-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "12px", marginBottom: "12px", alignItems: "stretch" }}>
             {/* Actual balance */}
             <section className="sa-balance-section" style={{
-              textAlign: "center", padding: "38px 20px 34px", marginBottom: "22px",
+              textAlign: "center", padding: "22px 16px 20px", marginBottom: 0,
               border: "1px solid rgba(201,168,76,0.25)", borderRadius: "1px", position: "relative",
               background: "radial-gradient(ellipse at 50% 0%, rgba(201,168,76,0.08) 0%, transparent 65%)",
             }}>
               <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: "120px", height: "2px", background: `linear-gradient(90deg, transparent, ${GOLD}, transparent)`, animation: "saGlowPulse 4s ease infinite" }} />
-              <div style={{ fontFamily: "'Cormorant', serif", fontSize: "12px", letterSpacing: "0.35em", textTransform: "uppercase", color: "rgba(201,168,76,0.75)", marginBottom: "14px" }}>Actual Balance</div>
-              <div className="sa-gold-shimmer" style={{ fontFamily: "'Playfair Display', serif", fontSize: "clamp(42px, 8vw, 64px)", fontWeight: 600, lineHeight: 1, textShadow: "0 0 40px rgba(201,168,76,0.25)" }}>
+              <div style={{ fontFamily: "'Cormorant', serif", fontSize: "12px", letterSpacing: "0.35em", textTransform: "uppercase", color: "rgba(201,168,76,0.75)", marginBottom: "10px" }}>Actual Balance</div>
+              <div className="sa-gold-shimmer" style={{ fontFamily: "'Playfair Display', serif", fontSize: "clamp(34px, 6vw, 50px)", fontWeight: 600, lineHeight: 1, textShadow: "0 0 40px rgba(201,168,76,0.25)" }}>
                 {fmt(balance)}
               </div>
-              <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "15px", letterSpacing: "0.2em", color: "rgba(201,168,76,0.7)", marginTop: "10px" }}>{CURRENCY}</div>
+              <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "15px", letterSpacing: "0.2em", color: "rgba(201,168,76,0.7)", marginTop: "6px" }}>{CURRENCY}</div>
 
             </section>
 
+            {/* Money Score — am I doing well with money? */}
+            {moneyScore.pct != null && (
+              <section className="sa-balance-section" style={{
+                textAlign: "center", padding: "16px 14px", marginBottom: 0,
+                border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
+                background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)", boxSizing: "border-box",
+              }}>
+                <div onClick={() => setEditingCoeffs((v) => !v)} style={{ cursor: "pointer", fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "10px" }} title="Tap to set the coefficients">
+                  Money Score
+                </div>
+                <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "36px", fontWeight: 700, color: scoreColor(moneyScore.pct), lineHeight: 1.1 }}>{moneyScore.pct}%</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(96px, 1fr))", gap: "10px", marginTop: "12px" }}>
+                  {moneyScore.parts.map((p) => (
+                    <div key={p.key} style={{ textAlign: "center" }}>
+                      <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11px", color: "rgba(201,168,76,0.55)", marginBottom: "6px", lineHeight: 1.3 }}>
+                        {p.label}
+                        <span style={{ display: "block", fontSize: "9px", color: "rgba(201,168,76,0.4)" }}>{p.sub}</span>
+                      </div>
+                      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "16px", fontWeight: 600, color: scoreColor(p.pct) }}>{p.pct == null ? "—" : `${p.pct}%`}</div>
+                      <div style={{ marginTop: "4px", fontFamily: "'Playfair Display', serif", fontSize: "11px", color: "rgba(201,168,76,0.6)" }}>
+                        {editingCoeffs
+                          ? <input type="number" min="0" step="0.5" value={moneyCoeffs[p.key] ?? 0} onChange={(e) => saveMoneyCoeffs({ ...moneyCoeffs, [p.key]: Math.max(0, Number(e.target.value) || 0) })}
+                              style={{ width: "54px", textAlign: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(201,168,76,0.3)", color: "#F5D98B", fontFamily: "'Playfair Display', serif", fontSize: "11px", padding: "3px", outline: "none" }} />
+                          : `×${moneyCoeffs[p.key] ?? 0}`}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            </div>
+
+            <div className="sa-dash-grid sa-dash-tiles" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", marginBottom: "12px", alignItems: "stretch" }}>
             {/* Daily Target InshaALLAH SWT + Daily Spending — side by side */}
-            <div style={{ display: "flex", gap: "22px", flexWrap: "wrap", marginBottom: "22px" }}>
               {actualTarget != null && (() => {
                 const reached = actualTarget <= 0;
                 return (
                   <section className="sa-balance-section" style={{
-                    flex: "1 1 260px", textAlign: "center", padding: "26px 20px",
+                    flex: "1 1 260px", textAlign: "center", padding: "16px 14px",
                     border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
                     background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
-                    minHeight: "190px", boxSizing: "border-box",
+                    boxSizing: "border-box",
                     display: "flex", flexDirection: "column", justifyContent: "center",
                   }}>
                     <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "8px", lineHeight: 1.3 }}>
@@ -1339,10 +1377,10 @@ export default function App() {
                 const over = diff > 0;
                 return (
                   <section className="sa-balance-section" style={{
-                    flex: "1 1 260px", textAlign: "center", padding: "26px 20px",
+                    flex: "1 1 260px", textAlign: "center", padding: "16px 14px",
                     border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
                     background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
-                    minHeight: "190px", boxSizing: "border-box",
+                    boxSizing: "border-box",
                     display: "flex", flexDirection: "column", justifyContent: "center",
                   }}>
                     <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "8px", lineHeight: 1.3 }}>
@@ -1380,8 +1418,6 @@ export default function App() {
                   </section>
                 );
               })()}
-            </div>
-
             {/* Weekly Sadaqah — 10% of net Trading income (In − Out), Friday-only checkable */}
             {(() => {
               const sadaqahTxs = txs.filter((t) => t.type === "out" && t.incomeType === "Sadaqah");
@@ -1419,7 +1455,7 @@ export default function App() {
                   className="sa-balance-section"
                   onClick={toggleSadaqah}
                   style={{
-                    textAlign: "center", padding: "20px 20px", marginBottom: "22px",
+                    textAlign: "center", padding: "16px 14px", marginBottom: 0,
                     border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
                     background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
                     boxSizing: "border-box",
@@ -1443,18 +1479,21 @@ export default function App() {
               );
             })()}
 
+            </div>
+
+            <div className="sa-dash-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "12px", marginBottom: "12px", alignItems: "stretch" }}>
             {/* Spending — over/under the 20% allowance */}
             <section className="sa-balance-section" style={{
-              textAlign: "center", padding: "26px 20px", marginBottom: "22px",
+              textAlign: "center", padding: "16px 14px", marginBottom: 0,
               border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
               background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
-              minHeight: "190px", boxSizing: "border-box",
+              boxSizing: "border-box",
               display: "flex", flexDirection: "column", justifyContent: "center",
             }}>
-              <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "18px" }}>
+              <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "12px" }}>
                 Spending
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "18px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(96px, 1fr))", gap: "12px" }}>
                 {spendRows.map((r) => {
                   if (!r.data) return null;
                   const { out, allowance, diff } = r.data;
@@ -1494,49 +1533,18 @@ export default function App() {
               </div>
             </section>
 
-            {/* Money Score — am I doing well with money? */}
-            {moneyScore.pct != null && (
-              <section className="sa-balance-section" style={{
-                textAlign: "center", padding: "26px 20px", marginBottom: "22px",
-                border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
-                background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)", boxSizing: "border-box",
-              }}>
-                <div onClick={() => setEditingCoeffs((v) => !v)} style={{ cursor: "pointer", fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "10px" }} title="Tap to set the coefficients">
-                  Money Score
-                </div>
-                <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "40px", fontWeight: 700, color: scoreColor(moneyScore.pct), lineHeight: 1.1 }}>{moneyScore.pct}%</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "18px", marginTop: "18px" }}>
-                  {moneyScore.parts.map((p) => (
-                    <div key={p.key} style={{ textAlign: "center" }}>
-                      <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "11px", color: "rgba(201,168,76,0.55)", marginBottom: "6px", lineHeight: 1.3 }}>
-                        {p.label}
-                        <span style={{ display: "block", fontSize: "9px", color: "rgba(201,168,76,0.4)" }}>{p.sub}</span>
-                      </div>
-                      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "16px", fontWeight: 600, color: scoreColor(p.pct) }}>{p.pct == null ? "—" : `${p.pct}%`}</div>
-                      <div style={{ marginTop: "4px", fontFamily: "'Playfair Display', serif", fontSize: "11px", color: "rgba(201,168,76,0.6)" }}>
-                        {editingCoeffs
-                          ? <input type="number" min="0" step="0.5" value={moneyCoeffs[p.key] ?? 0} onChange={(e) => saveMoneyCoeffs({ ...moneyCoeffs, [p.key]: Math.max(0, Number(e.target.value) || 0) })}
-                              style={{ width: "54px", textAlign: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(201,168,76,0.3)", color: "#F5D98B", fontFamily: "'Playfair Display', serif", fontSize: "11px", padding: "3px", outline: "none" }} />
-                          : `×${moneyCoeffs[p.key] ?? 0}`}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
             {/* Trading Hours — the plan's hours, with missed hours carried onto the days left */}
             {hoursData && (
               <section className="sa-balance-section" style={{
-                textAlign: "center", padding: "26px 20px", marginBottom: "22px",
+                textAlign: "center", padding: "16px 14px", marginBottom: 0,
                 border: "1px solid rgba(201,168,76,0.2)", borderRadius: "1px",
                 background: "linear-gradient(150deg, rgba(201,168,76,0.05) 0%, transparent 55%)",
                 boxSizing: "border-box",
               }}>
-                <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "18px" }}>
+                <div style={{ fontFamily: "'Cormorant', serif", fontSize: "10.5px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(201,168,76,0.65)", marginBottom: "12px" }}>
                   Trading Hours
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "18px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(80px, 1fr))", gap: "12px" }}>
                   {hoursData.rows.map((r) => {
                     if (r.target == null) return null;
                     const reached = r.done >= r.target - 0.05;
@@ -1574,6 +1582,7 @@ export default function App() {
                 </div>
               </section>
             )}
+            </div>
 
           </div>
         )}
