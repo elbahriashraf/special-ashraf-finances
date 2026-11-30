@@ -1145,6 +1145,8 @@ export default function App() {
     },
   };
   const txBack = () => txGo(() => setTxStep((st) => (st === "type" ? "comment" : st === "comment" ? "amount" : null)));
+  // 2500.5 → "2,500.5" while typing (the stored value stays plain).
+  const groupAmount = (raw) => { if (!raw) return ""; const [i, d] = String(raw).split("."); return (i ? Number(i).toLocaleString("en-US") : "0") + (d !== undefined ? "." + d : ""); };
   const txNext = () => {
     const nope = () => { setTxShake(true); setTimeout(() => setTxShake(false), 420); };
     if (txStep === "amount") { const v = parseFloat(amount); if (!v || v <= 0) return nope(); txGo(() => setTxStep("comment")); return; }
@@ -1994,10 +1996,10 @@ export default function App() {
                 const line = txShake ? "#C0392B" : "rgba(201,168,76,0.45)";
                 if (txFlash) return (
                   <div key="recorded" style={{ textAlign: "center", padding: "20px 0", animation: txLeaving ? anim : "saFadeUp 0.35s ease" }}>
-                    <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "30px", fontWeight: 600, color: "#DDB64E", textShadow: "0 0 18px rgba(212,175,55,0.22)" }}>
-                      ✓ {txFlash.type === "in" ? "+" : "−"}{fmt(txFlash.amount)} <span style={{ fontSize: "13px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.6)" }}>{CURRENCY}</span>
+                    <div style={{ fontFamily: "'Cinzel', serif", fontSize: "32px", fontWeight: 700, letterSpacing: "0.08em", background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>
+                      {txFlash.type === "in" ? "+" : "−"}{fmt(txFlash.amount)} <span style={{ fontSize: "12px", letterSpacing: "0.3em" }}>{CURRENCY}</span>
                     </div>
-                    <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "14px", color: "rgba(201,168,76,0.55)", marginTop: "6px" }}>{txFlash.comment} · {txFlash.incomeType}</div>
+                    <div style={{ fontFamily: "'Cinzel', serif", fontSize: "10px", letterSpacing: "0.35em", textTransform: "uppercase", color: "rgba(201,168,76,0.6)", marginTop: "8px" }}>{txFlash.comment} · {txFlash.incomeType}</div>
                   </div>
                 );
                 if (!txStep) return (
@@ -2018,40 +2020,44 @@ export default function App() {
                 const LUX = "#DDB64E";
                 const field = {
                   width: "100%", boxSizing: "border-box", padding: "6px 10px 0", background: "transparent", textAlign: "center",
-                  border: "none", outline: "none", display: "block", color: LUX, caretColor: "transparent",
-                  textShadow: "0 0 18px rgba(212,175,55,0.22)",
+                  border: "none", outline: "none", display: "block", caretColor: "transparent",
+                  fontFamily: "'Cinzel', serif", letterSpacing: "0.08em",
+                  // the header's gold (SPECIAL ASHRAF FINANCES): light → deep gold
+                  background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)",
+                  WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", color: LUX,
                 };
                 const key = (e) => { if (e.key === "Enter") { e.preventDefault(); txNext(); } if (e.key === "Escape") txGo(() => setTxStep(null)); };
                 return (
                   <div key={txStep} style={{ position: "relative", padding: "18px 0", minHeight: "92px", display: "flex", flexDirection: "column", justifyContent: "center", animation: txShake ? "saShakeX 0.4s ease" : anim }}>
                     {txStep === "amount" && (
-                      <input autoFocus type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={key}
-                        className="sa-lux-input" style={{ ...field, fontFamily: "'Playfair Display', serif", fontSize: "40px", fontWeight: 600, letterSpacing: "0.02em" }} />
+                      <input autoFocus type="text" inputMode="decimal" value={groupAmount(amount)} onKeyDown={key}
+                        onChange={(e) => { const raw = e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"); setAmount(raw); }}
+                        className="sa-lux-input" style={{ ...field, fontSize: "42px", fontWeight: 700 }} />
                     )}
                     {txStep === "comment" && (
                       <input autoFocus value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={key}
-                        aria-label="Comment" className="sa-lux-input" style={{ ...field, fontFamily: "'Cormorant', serif", fontSize: "24px" }} />
+                        aria-label="Comment" className="sa-lux-input" style={{ ...field, fontSize: "22px", fontWeight: 600, textTransform: "uppercase" }} />
                     )}
                     {txStep === "type" && (addingNewType ? (
                       <input autoFocus value={newTypeDraft} onChange={(e) => setNewTypeDraft(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Enter") commitNewType(); if (e.key === "Escape") { setAddingNewType(false); setNewTypeDraft(""); } }}
                         onBlur={commitNewType} aria-label="New type" className="sa-lux-input"
-                        style={{ ...field, fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "22px" }} />
+                        style={{ ...field, fontSize: "22px", fontWeight: 600, textTransform: "uppercase" }} />
                     ) : (
                       <select autoFocus value={incomeType} onKeyDown={key}
                         onChange={(e) => { if (e.target.value === "__add_new__") { setAddingNewType(true); return; } setIncomeType(e.target.value); }}
-                        style={{ ...field, textAlignLast: "center", fontFamily: "'Cormorant', serif", fontStyle: incomeType ? "normal" : "italic", fontSize: "24px", color: incomeType ? LUX : "rgba(221,182,78,0.45)", appearance: "none", WebkitAppearance: "none", cursor: "pointer" }}>
+                        style={{ ...field, textAlignLast: "center", fontSize: "22px", fontWeight: 600, textTransform: "uppercase", appearance: "none", WebkitAppearance: "none", cursor: "pointer" }}>
                         <option value="" style={{ background: INK }}></option>
-                        {txTypes.map((t) => <option key={t} value={t} style={{ background: INK, fontStyle: "normal" }}>{t}</option>)}
-                        <option value="__add_new__" style={{ background: INK, fontStyle: "italic", color: GOLD }}>+ Add new type…</option>
+                        {txTypes.map((t) => <option key={t} value={t} style={{ background: INK, color: GOLD_LIGHT, WebkitTextFillColor: GOLD_LIGHT }}>{t}</option>)}
+                        <option value="__add_new__" style={{ background: INK, fontStyle: "italic", color: GOLD, WebkitTextFillColor: GOLD }}>+ Add new type…</option>
                       </select>
                     ))}
                     {/* where to tap — a faded gold line hugging the text, as wide as what's written */}
                     {(() => {
-                      const shown = txStep === "amount" ? amount : txStep === "comment" ? comment : (addingNewType ? newTypeDraft : incomeType);
-                      const font = txStep === "amount" ? "600 40px 'Playfair Display', serif" : "24px 'Cormorant', serif";
+                      const shown = (txStep === "amount" ? groupAmount(amount) : txStep === "comment" ? comment : (addingNewType ? newTypeDraft : incomeType)).toUpperCase();
+                      const font = txStep === "amount" ? "700 42px Cinzel, serif" : "600 22px Cinzel, serif";
                       let w = 0;
-                      try { const c = (window.__saMeasure ||= document.createElement("canvas").getContext("2d")); c.font = font; w = c.measureText(shown || "").width; } catch { }
+                      try { const c = (window.__saMeasure ||= document.createElement("canvas").getContext("2d")); c.font = font; w = c.measureText(shown || "").width * 1.08; } catch { }
                       const width = Math.min(Math.max(w + 70, 160), 560);
                       return <div style={{ height: "1.5px", width: `${width}px`, maxWidth: "90%", margin: "1px auto 0", pointerEvents: "none", transition: "width 0.2s ease", background: `linear-gradient(90deg, transparent, ${txShake ? "#C0392B" : "rgba(221,182,78,0.85)"}, transparent)` }} />;
                     })()}
