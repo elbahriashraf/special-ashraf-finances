@@ -1145,8 +1145,9 @@ export default function App() {
     },
   };
   const txBack = () => txGo(() => setTxStep((st) => (st === "type" ? "comment" : st === "comment" ? "amount" : null)));
-  // 2500.5 → "2,500.5" while typing (the stored value stays plain).
-  const groupAmount = (raw) => { if (!raw) return ""; const [i, d] = String(raw).split("."); return (i ? Number(i).toLocaleString("en-US") : "0") + (d !== undefined ? "." + d : ""); };
+  // 12500.5 → "12 500.5" while typing — a thin space every three digits, no commas
+  // (the stored value stays plain).
+  const groupAmount = (raw) => { if (!raw) return ""; const [i, d] = String(raw).split("."); return (i ? Number(i).toLocaleString("en-US").replace(/,/g, "\u202F") : "0") + (d !== undefined ? "." + d : ""); };
   const txNext = () => {
     const nope = () => { setTxShake(true); setTimeout(() => setTxShake(false), 420); };
     if (txStep === "amount") { const v = parseFloat(amount); if (!v || v <= 0) return nope(); txGo(() => setTxStep("comment")); return; }
@@ -1997,7 +1998,7 @@ export default function App() {
                 if (txFlash) return (
                   <div key="recorded" style={{ textAlign: "center", padding: "20px 0", animation: txLeaving ? anim : "saFadeUp 0.35s ease" }}>
                     <div style={{ fontFamily: "'Cinzel', serif", fontSize: "32px", fontWeight: 700, letterSpacing: "0.08em", background: "linear-gradient(160deg, #F5D98B 0%, #C9A84C 45%, #7A5C0A 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>
-                      {txFlash.type === "in" ? "+" : "−"}{fmt(txFlash.amount)} <span style={{ fontSize: "12px", letterSpacing: "0.3em" }}>{CURRENCY}</span>
+                      {txFlash.type === "in" ? "+" : "−"}{groupAmount(String(txFlash.amount))} <span style={{ fontSize: "12px", letterSpacing: "0.3em" }}>{CURRENCY}</span>
                     </div>
                     <div style={{ fontFamily: "'Cinzel', serif", fontSize: "10px", letterSpacing: "0.35em", textTransform: "uppercase", color: "rgba(201,168,76,0.6)", marginTop: "8px" }}>{txFlash.comment} · {txFlash.incomeType}</div>
                   </div>
@@ -2032,7 +2033,7 @@ export default function App() {
                     {txStep === "amount" && (
                       <input autoFocus type="text" inputMode="decimal" value={groupAmount(amount)} onKeyDown={key}
                         onChange={(e) => { const raw = e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"); setAmount(raw); }}
-                        className="sa-lux-input" style={{ ...field, fontSize: "42px", fontWeight: 700 }} />
+                        className="sa-lux-input" style={{ ...field, fontSize: "42px", fontWeight: 700, lineHeight: 1, padding: "6px 10px 0", height: "44px" }} />
                     )}
                     {txStep === "amount" && (
                       <div style={{ textAlign: "center", fontFamily: "'Cinzel', serif", fontSize: "9px", fontWeight: 600, letterSpacing: "0.45em", paddingLeft: "0.45em", lineHeight: 1, margin: "1px 0 4px", pointerEvents: "none",
