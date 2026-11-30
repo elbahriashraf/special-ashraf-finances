@@ -475,12 +475,16 @@ function GlobalStyle({ bg }) {
     <style>{`
       @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Cormorant:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Cinzel:wght@400;500;600;700;900&display=swap');
       * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { overscroll-behavior-x: none; }
       html, body, #root { min-height: 100%; background: ${bg}; background-attachment: fixed; scrollbar-width: none; -ms-overflow-style: none; }
       * { scrollbar-width: none; -ms-overflow-style: none; }
       ::-webkit-scrollbar { display: none; width: 0; height: 0; }
       input, textarea, button { font-family: inherit; outline: none; -webkit-tap-highlight-color: transparent; }
       * { -webkit-tap-highlight-color: transparent; }
       input::placeholder, textarea::placeholder { color: rgba(250,248,243,0.25); font-style: italic; }
+      .sa-lux-input::placeholder { color: rgba(227,199,126,0.38); text-shadow: none; }
+      .sa-lux-input::-webkit-outer-spin-button, .sa-lux-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+      .sa-lux-input[type=number] { -moz-appearance: textfield; }
       body, .sa-container { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       input, textarea { -webkit-user-select: text; user-select: text; }
       input[type="number"] { -moz-appearance: textfield; }
@@ -1117,6 +1121,28 @@ export default function App() {
     setTxStep(null);
     setTxFlash({ type: tx.type, amount: tx.amount, comment: tx.comment, incomeType: tx.incomeType });
     setTimeout(() => { setTxLeaving(true); setTimeout(() => { setTxFlash(null); setTxLeaving(false); }, TX_STEP_MS); }, 1300);
+  };
+  // Swipe: left = next (✓ on the last step), right = back. Touch on the phone,
+  // two-finger swipe on the trackpad.
+  const txTouch = useRef(null);
+  const txWheel = useRef({ x: 0, t: 0, lock: false });
+  const txSwipe = (dir) => { if (txLeaving) return; if (dir === "left") txNext(); else txBack(); };
+  const txSwipeHandlers = {
+    onTouchStart: (e) => { const t = e.touches[0]; txTouch.current = { x: t.clientX, y: t.clientY }; },
+    onTouchEnd: (e) => {
+      const st = txTouch.current; txTouch.current = null; if (!st) return;
+      const t = e.changedTouches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) txSwipe(dx < 0 ? "left" : "right");
+    },
+    onWheel: (e) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      const now = Date.now(), w = txWheel.current;
+      if (now - w.t > 350) { w.x = 0; w.lock = false; } // a new gesture
+      w.t = now;
+      if (w.lock) return; // one step per gesture
+      w.x += e.deltaX;
+      if (Math.abs(w.x) > 90) { w.lock = true; txSwipe(w.x > 0 ? "left" : "right"); }
+    },
   };
   const txBack = () => txGo(() => setTxStep((st) => (st === "type" ? "comment" : st === "comment" ? "amount" : null)));
   const txNext = () => {
@@ -1962,13 +1988,13 @@ export default function App() {
 
             {/* Entry — simple, clean, gold. One box at a time, centered:
                 Money In / Money Out → amount → comment → type → recorded → back to the two buttons. */}
-            <section style={{ minHeight: "calc(100vh - 300px)", display: "flex", flexDirection: "column", justifyContent: "center", padding: "10px 2px" }}>
+            <section {...(txStep ? txSwipeHandlers : {})} style={{ minHeight: "calc(100vh - 300px)", display: "flex", flexDirection: "column", justifyContent: "center", padding: "10px 2px", touchAction: "pan-y" }}>
               {(() => {
                 const anim = txLeaving ? `saStepOut ${TX_STEP_MS}ms ease forwards` : `saStepIn ${TX_STEP_MS + 80}ms cubic-bezier(.2,.8,.2,1)`;
                 const line = txShake ? "#C0392B" : "rgba(201,168,76,0.45)";
                 if (txFlash) return (
                   <div key="recorded" style={{ textAlign: "center", padding: "20px 0", animation: txLeaving ? anim : "saFadeUp 0.35s ease" }}>
-                    <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "26px", fontWeight: 600, color: GOLD_LIGHT }}>
+                    <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "30px", fontWeight: 600, color: "#E3C77E", textShadow: "0 0 18px rgba(212,175,55,0.22)" }}>
                       ✓ {txFlash.type === "in" ? "+" : "−"}{fmt(txFlash.amount)} <span style={{ fontSize: "13px", fontFamily: "'Cormorant', serif", color: "rgba(201,168,76,0.6)" }}>{CURRENCY}</span>
                     </div>
                     <div style={{ fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "14px", color: "rgba(201,168,76,0.55)", marginTop: "6px" }}>{txFlash.comment} · {txFlash.incomeType}</div>
@@ -1988,47 +2014,39 @@ export default function App() {
                     ))}
                   </div>
                 );
+                // Champagne gold — softer, more luxurious than the UI gold.
+                const LUX = "#E3C77E";
                 const field = {
-                  width: "100%", boxSizing: "border-box", padding: "16px 56px", background: "transparent", textAlign: "center",
-                  border: `1px solid ${line}`, borderRadius: "1px", outline: "none", display: "block", color: GOLD_LIGHT,
-                  transition: "border-color 0.2s",
+                  width: "100%", boxSizing: "border-box", padding: "6px 10px", background: "transparent", textAlign: "center",
+                  border: "none", outline: "none", display: "block", color: LUX, caretColor: LUX,
+                  textShadow: "0 0 18px rgba(212,175,55,0.22)",
                 };
-                const last = txStep === "type";
                 const key = (e) => { if (e.key === "Enter") { e.preventDefault(); txNext(); } if (e.key === "Escape") txGo(() => setTxStep(null)); };
-                const sideBtn = (side, onClick, title, label, solid) => (
-                  <button onClick={onClick} title={title} style={{
-                    position: "absolute", [side]: "7px", top: "50%", transform: "translateY(-50%)",
-                    width: "38px", height: "34px", cursor: "pointer", borderRadius: "1px", background: "transparent",
-                    border: solid ? "1px solid rgba(201,168,76,0.45)" : "1px solid transparent",
-                    color: solid ? GOLD_LIGHT : "rgba(201,168,76,0.55)", fontSize: solid ? "15px" : "19px", lineHeight: 1,
-                  }}>{label}</button>
-                );
                 return (
-                  <div key={txStep} style={{ position: "relative", animation: txShake ? "saShakeX 0.4s ease" : anim }}>
+                  <div key={txStep} style={{ position: "relative", padding: "18px 0", animation: txShake ? "saShakeX 0.4s ease" : anim }}>
                     {txStep === "amount" && (
                       <input autoFocus type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={key}
-                        placeholder={CURRENCY} style={{ ...field, fontFamily: "'Playfair Display', serif", fontSize: "22px", fontWeight: 600 }} />
+                        placeholder={CURRENCY} className="sa-lux-input" style={{ ...field, fontFamily: "'Playfair Display', serif", fontSize: "40px", fontWeight: 600, letterSpacing: "0.02em" }} />
                     )}
                     {txStep === "comment" && (
                       <input autoFocus value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={key}
-                        placeholder="Comment" style={{ ...field, fontFamily: "'Cormorant', serif", fontSize: "18px" }} />
+                        placeholder="Comment" className="sa-lux-input" style={{ ...field, fontFamily: "'Cormorant', serif", fontSize: "24px" }} />
                     )}
                     {txStep === "type" && (addingNewType ? (
                       <input autoFocus value={newTypeDraft} onChange={(e) => setNewTypeDraft(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Enter") commitNewType(); if (e.key === "Escape") { setAddingNewType(false); setNewTypeDraft(""); } }}
-                        onBlur={commitNewType} placeholder="New type name…"
-                        style={{ ...field, fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "17px" }} />
+                        onBlur={commitNewType} placeholder="New type name…" className="sa-lux-input"
+                        style={{ ...field, fontFamily: "'Cormorant', serif", fontStyle: "italic", fontSize: "22px" }} />
                     ) : (
                       <select autoFocus value={incomeType} onKeyDown={key}
                         onChange={(e) => { if (e.target.value === "__add_new__") { setAddingNewType(true); return; } setIncomeType(e.target.value); }}
-                        style={{ ...field, textAlignLast: "center", fontFamily: "'Cormorant', serif", fontStyle: incomeType ? "normal" : "italic", fontSize: "17px", color: incomeType ? GOLD_LIGHT : "rgba(201,168,76,0.5)", appearance: "none", cursor: "pointer" }}>
+                        style={{ ...field, textAlignLast: "center", fontFamily: "'Cormorant', serif", fontStyle: incomeType ? "normal" : "italic", fontSize: "24px", color: incomeType ? LUX : "rgba(227,199,126,0.45)", appearance: "none", WebkitAppearance: "none", cursor: "pointer" }}>
                         <option value="" style={{ background: INK, fontStyle: "italic" }}>Type</option>
                         {txTypes.map((t) => <option key={t} value={t} style={{ background: INK, fontStyle: "normal" }}>{t}</option>)}
                         <option value="__add_new__" style={{ background: INK, fontStyle: "italic", color: GOLD }}>+ Add new type…</option>
                       </select>
                     ))}
-                    {sideBtn("left", txBack, "Back", "‹", false)}
-                    {!(last && addingNewType) && sideBtn("right", txNext, last ? "Record" : "Next", last ? "✓" : "→", true)}
+                    <div style={{ height: "1px", width: "72%", margin: "18px auto 0", background: `linear-gradient(90deg, transparent, ${txShake ? "#C0392B" : "rgba(227,199,126,0.75)"}, transparent)`, transition: "background 0.2s" }} />
                   </div>
                 );
               })()}
