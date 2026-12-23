@@ -1,3 +1,4 @@
+import { mergeFin, readSynced, setSynced } from "./unsent.js";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 
 /* ═══════════════════════════════════════════════════════════════
@@ -72,7 +73,7 @@ function TradingTab({ fin, setFin, capital, planSummary, dailyTarget, yearInAmt 
       });
     };
     pull();
-    const iv = setInterval(pull, 60000);
+    const iv = setInterval(() => { if (!document.hidden) pull(); }, 300000);
     return () => clearInterval(iv);
   }, []);
 
@@ -403,7 +404,7 @@ async function cloudLoad(key) {
 }
 async function cloudSave(key, val) {
   try {
-    await fetch(`${SUPABASE_URL}/rest/v1/ashraf_data?on_conflict=key`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/ashraf_data?on_conflict=key`, {
       method: "POST",
       headers: {
         "apikey": SUPABASE_KEY,
@@ -413,7 +414,8 @@ async function cloudSave(key, val) {
       },
       body: JSON.stringify({ key, value: JSON.stringify(val) }),
     });
-  } catch { /* silent — local copy still saved */ }
+    return res.ok;
+  } catch { return false; /* silent — local copy still saved */ }
 }
 
 // Mirrors the main app's GOALS_2026 names, so a spend here can be linked to
@@ -785,13 +787,24 @@ export default function App() {
     }),
   ]);
   useEffect(() => {
-    const id = setInterval(pullTradingHours, 60000);
+    const id = setInterval(() => { if (!document.hidden) pullTradingHours(); }, 300000);
     const onVis = () => { if (document.visibilityState === "visible") pullTradingHours(); };
     document.addEventListener("visibilitychange", onVis);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
   }, []);
   // Pulls both this app's own transaction log AND the main app's published
   // plan summary from the cloud in one go — one button, both refreshed.
+  // the cloud's copy + what was added, edited or deleted here while it couldn't be reached
+  const takeFin = (remote) => {
+    const next = mergeFin(readSynced(), JSON.parse(localStorage.getItem(LS_KEY) || "null"), remote);
+    setSynced(remote); store.save(next); setFin(next);
+  };
+  useEffect(() => {
+    if (cloudReady) return;
+    const id = setInterval(() => cloudLoad(LS_KEY).then((remote) => { if (remote && Array.isArray(remote.txs)) { takeFin(remote); setCloudReady(true); } }), 60000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloudReady]);
   const refreshFromMainApp = () => {
     setRefreshingPlan(true);
     Promise.all([
@@ -803,10 +816,7 @@ export default function App() {
         }
       }),
       cloudLoad(LS_KEY).then((remote) => {
-        if (remote && Array.isArray(remote.txs)) {
-          setFin(remote);
-          store.save(remote);
-        }
+        if (remote && Array.isArray(remote.txs)) takeFin(remote);
       }),
     ]).finally(() => setRefreshingPlan(false));
   };
@@ -814,18 +824,15 @@ export default function App() {
 
   useEffect(() => {
     cloudLoad(LS_KEY).then((remote) => {
-      if (remote && Array.isArray(remote.txs)) {
-        setFin(remote);
-        store.save(remote);
-      }
-      setCloudReady(true);
+      if (remote && Array.isArray(remote.txs)) takeFin(remote);
+      if (remote) setCloudReady(true); // the cloud down: nothing is sent, tried again every minute
     });
   }, []);
 
   useEffect(() => {
     if (!loaded.current) { loaded.current = true; return; }
     store.save(fin);
-    if (cloudReady) cloudSave(LS_KEY, fin);
+    if (cloudReady) cloudSave(LS_KEY, fin).then((ok) => { if (ok) setSynced(fin); else setCloudReady(false); });
   }, [fin, cloudReady]);
 
   /* ─── Capital — set in the main app (The Process → Special Ashraf
@@ -845,7 +852,7 @@ export default function App() {
       }
     });
     pull();
-    const iv = setInterval(pull, 60000);
+    const iv = setInterval(() => { if (!document.hidden) pull(); }, 300000);
     return () => clearInterval(iv);
   }, []);
 
