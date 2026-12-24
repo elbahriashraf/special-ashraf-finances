@@ -1,6 +1,6 @@
 // Transactions added while the cloud is down (quota, offline) are never lost: "synced" = the cloud's copy this
 // device last had; what changed here since is put onto the cloud's newest copy before it's used.
-const SYNCED_KEY = "sa_fin_synced_copy";
+const SYNCED_KEY = "sa_fin_synced_copy_cf";
 export const readSynced = () => { try { return JSON.parse(localStorage.getItem(SYNCED_KEY) || "null"); } catch { return null; } };
 export const setSynced = (fin) => { try { localStorage.setItem(SYNCED_KEY, JSON.stringify(fin)); } catch { /* storage full */ } };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

@@ -1,3 +1,4 @@
+import { CLOUD_URL } from "./cloud.js";
 import { mergeFin, readSynced, setSynced } from "./unsent.js";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 
@@ -388,8 +389,7 @@ const CURRENCY = "MAD";
 const INVEST_PCT = 0.8;
 
 /* ─── Shared Supabase sync (same table as the main Special Ashraf app) ─── */
-const SUPABASE_URL = "https://lvqrylyxfwtslxchiots.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2cXJ5bHl4Znd0c2x4Y2hpb3RzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3MTI2MzAsImV4cCI6MjA5NTI4ODYzMH0.9_1tRNxna6FmiIru8fPbXpDv1njf12gC1EsITTfGzBg";
+const SUPABASE_URL = CLOUD_URL, SUPABASE_KEY = "cloudflare"; // the database moved to Cloudflare (24 Dec 2026); the password is added by cloud.js
 
 async function cloudLoad(key) {
   try {
@@ -399,7 +399,7 @@ async function cloudLoad(key) {
     if (!res.ok) return null;
     const data = await res.json();
     if (data && data[0]) return JSON.parse(data[0].value);
-    return null;
+    return key === LS_KEY ? { txs: [] } : null; // reached, nothing saved yet
   } catch { return null; }
 }
 async function cloudSave(key, val) {
@@ -832,7 +832,7 @@ export default function App() {
   useEffect(() => {
     if (!loaded.current) { loaded.current = true; return; }
     store.save(fin);
-    if (cloudReady) cloudSave(LS_KEY, fin).then((ok) => { if (ok) setSynced(fin); else setCloudReady(false); });
+    if (cloudReady) cloudSave(LS_KEY, fin).then((ok) => { if (ok) { setSynced(fin); cloudSave("sa_rev", `${Date.now()}-fin`); } else setCloudReady(false); });
   }, [fin, cloudReady]);
 
   /* ─── Capital — set in the main app (The Process → Special Ashraf
