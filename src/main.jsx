@@ -1,3 +1,4 @@
+import './quotaGate.js' // first: stops every request while the quota is used up
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
