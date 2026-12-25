@@ -1,10 +1,13 @@
 // The way to the database (Cloudflare), the same file in the main app, the companion and The Money Game.
-//  • The password is asked every time the app is opened (a new tab, the app closed and opened again), and after
-//    15 min away. Every request carries its fingerprint, kept only while this tab lives (sessionStorage).
+//  • ASK_EVERY_TIME = true: the password is asked every time the app is opened (a new tab, the app closed and opened
+//    again) and after 15 min away; its fingerprint lives only as long as the tab (sessionStorage).
+//    false (asked 25 Dec 2026, "for now"): asked once on a device, then remembered there (localStorage), no lock.
+//    The database itself always wants it: this only says how often he types it.
 //  • Imported first in main.jsx, under every other use of fetch.
 //  • The daily limit reached (402/429): nothing is sent for 15 min, then a single request goes to see.
 import { CLOUD_URL } from "./cloudConfig.js";
 export { CLOUD_URL };
+const ASK_EVERY_TIME = false;
 const PASS_KEY = "sa_cloud_pass_flag"; // "_flag": this device only, never synced
 const KNOWN_KEY = "sa_cloud_known_flag"; // this device has been on this database before
 const CHECK_KEY = "sa_cloud_check_flag"; // { salt, hash }: opens the app without connection (a slow hash, useless for the database)
@@ -14,7 +17,8 @@ const WAIT = 15 * 60000;
 let until = 0, asking = false, pass = null;
 try {
   pass = sessionStorage.getItem(PASS_KEY);
-  if (localStorage.getItem(PASS_KEY)) { localStorage.setItem(KNOWN_KEY, "1"); localStorage.removeItem(PASS_KEY); } // it used to be remembered
+  if (!ASK_EVERY_TIME) { if (pass) localStorage.setItem(PASS_KEY, pass); else pass = localStorage.getItem(PASS_KEY); }
+  else if (localStorage.getItem(PASS_KEY)) { localStorage.setItem(KNOWN_KEY, "1"); localStorage.removeItem(PASS_KEY); } // it used to be remembered
 } catch { /* storage unavailable */ }
 const withPass = (init = {}, p = pass) => ({ ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${p}` } });
 const refused = () => Promise.resolve(new Response("{}", { status: 429 }));
@@ -43,14 +47,14 @@ const knownHere = async (s) => { try { const c = JSON.parse(localStorage.getItem
 const remember = async (s) => { try { const salt = crypto.randomUUID(); localStorage.setItem(CHECK_KEY, JSON.stringify({ salt, hash: await slowHash(s, salt) })); } catch { /* storage unavailable */ } };
 function lock() {
   pass = null;
-  try { sessionStorage.removeItem(PASS_KEY); } catch { /* storage unavailable */ }
+  try { sessionStorage.removeItem(PASS_KEY); localStorage.removeItem(PASS_KEY); } catch { /* storage unavailable */ }
   location.reload();
 }
 // away 15 min (another tab, another app, the phone locked) → closed
 let leftAt = 0, awayTimer = null;
 document.addEventListener("visibilitychange", () => {
   clearTimeout(awayTimer);
-  if (!pass) return;
+  if (!pass || !ASK_EVERY_TIME) return;
   if (document.hidden) { leftAt = Date.now(); awayTimer = setTimeout(lock, AWAY); return; }
   if (leftAt && Date.now() - leftAt >= AWAY) { document.documentElement.style.visibility = "hidden"; lock(); }
 });
@@ -86,7 +90,7 @@ export function login() {
       } else await remember(typed);
       pass = p;
       let first = false;
-      try { sessionStorage.setItem(PASS_KEY, p); first = !localStorage.getItem(KNOWN_KEY); localStorage.setItem(KNOWN_KEY, "1"); } catch { /* storage unavailable */ }
+      try { (ASK_EVERY_TIME ? sessionStorage : localStorage).setItem(PASS_KEY, p); first = !localStorage.getItem(KNOWN_KEY); localStorage.setItem(KNOWN_KEY, "1"); } catch { /* storage unavailable */ }
       el.remove(); done(first);
     };
   });
